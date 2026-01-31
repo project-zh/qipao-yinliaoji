@@ -1,0 +1,676 @@
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 1   
+
+
+C51 COMPILER V9.52.0.0, COMPILATION OF MODULE BF7613BMXX_XXXX_API_TIMER
+OBJECT MODULE PLACED IN .\Output\BF7613BMXX_XXXX_API_Timer.obj
+COMPILER INVOKED BY: C:\Keil_v4\C51\BIN\C51.EXE Source\BF7613BMXX_XXXX_API_Timer.c LARGE OMF2 BROWSE INCDIR(.\Inc;.\User
+                    -) DEBUG PRINT(.\List\BF7613BMXX_XXXX_API_Timer.lst) TABS(2) OBJECT(.\Output\BF7613BMXX_XXXX_API_Timer.obj)
+
+line level    source
+
+   1          #include "Config.h"
+   2          #include "oled.h"
+   3          #include "string.h"
+   4          bit F10ms;
+   5          uchar xdata Tim10ms=0;
+   6          extern unsigned int T = 0;
+   7          unsigned int T1 = 0;
+   8          unsigned int T2 = 0;
+   9          unsigned int T_LED = 0;
+  10          unsigned int T_LED10=0;
+  11          unsigned int clean_counter = 0;  // «Âœ¥ƒ£ Ωº∆ ˝∆˜
+  12          extern uchar LED_wait;
+  13          extern unsigned int ui_timer_counter ;  // ΩÁ√Ê«–ªªº∆ ±∆˜
+  14          extern bit ui_show_result ;            // œ‘ æΩ·π˚±Í÷æ
+  15          extern bit ui_result_correct ;         // Ω·π˚ «∑Ò’˝»∑
+  16          extern unsigned int ui_result_timer ;   // Ω·π˚œ‘ æº∆ ±
+  17          extern bit display_updated ;
+  18          extern unsigned long password_timeout_timer ;  // √‹¬Î ‰»Î≥¨ ±º∆ ±∆˜
+  19          extern unsigned long unlock_timer ;  // Ω‚À¯∫ÛŒﬁ≤Ÿ◊˜º∆ ±∆˜
+  20          extern bit password_input_mode;
+  21          extern bit unlocked;  // Ω‚À¯±Í÷æ£¨0=À¯∂®£¨1=Ω‚À¯
+  22          uchar clean_step = 0;  // «Âœ¥≤Ω÷Ë£∫0=LED2£¨1=LED4£¨2=LED6£¨3=LED8
+  23          extern uchar xdata Key_Event; 
+  24          extern uchar xdata Current_Key; // µ±«∞¥¶¿Ìµƒ∞¥º¸
+  25          extern uchar keys_data;
+  26          extern uchar xdata Key_Data;  // µ±«∞∞¥º¸÷µ
+  27          
+  28          extern bit long_press_active ;
+  29          extern uchar long_press_key ;
+  30          extern uint long_press_counter ;
+  31          #if Timer0_EN
+  32          uchar TH0_Reload = 0;
+  33          uchar TL0_Reload = 0;
+  34          
+  35          #ifdef SNS_NUM
+  36            #if SNS_NUM
+                unsigned int  xdata ctk_soft_reset_count = 0;
+                uint xdata ctk_soft_reset_max_count = 30000;
+                #endif
+  40            void Reset_Cnt_Add(void);
+  41          #endif
+  42          
+  43          #ifdef IICS_EN
+  44            #if IICS_EN
+                uint xdata sclen_soft_reset_count = 0;
+                uint xdata sclen_soft_reset_max_count = 0;
+                void Set_SCLEN(void);
+                #endif
+  49          #endif
+  50          
+  51          
+  52          
+  53          
+  54          #endif 
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 2   
+
+  55          
+  56          #if Timer1_EN
+  57            uchar TH1_Reload = 0;
+  58            uchar TL1_Reload = 0;
+  59          #endif
+  60          
+  61          
+  62          //-----------------------------------------------------------------//
+  63          //∫Ø ˝√˚≥∆£∫ void Timer0_Init(uint Timer0Us)
+  64          //∫Ø ˝π¶ƒ‹£∫ ∂® ±∆˜0≥ı ºªØ
+  65          // ‰»Î≤Œ ˝£∫ uint Timer0Us:∂® ±Timer0Us us ±º‰£¨Timer0Us»°÷µ∑∂Œß1~10000 
+  66          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+  67          //∑µ ªÿ ÷µ£∫ Œﬁ
+  68          //-----------------------------------------------------------------//
+  69          #if Timer0_EN
+  70          
+  71            #pragma message "±‡“Î£¨void Timer0_Init(uint Timer0Us)∫Ø ˝"
+*** MESSAGE C286 IN LINE 71 OF Source\BF7613BMXX_XXXX_API_Timer.c: ±‡“Î£¨void Timer0_Init(uint Timer0Us)∫Ø 
+  72            void Timer0_Init(uint Timer0Us)
+  73            {
+  74   1          EA = 0;//πÿ◊‹÷–∂œ£ª
+  75   1        
+  76   1          T0_IP_SET;//∏˘æ› µº ”¶‘À…Ë÷√”≈œ»º∂
+  77   1          T0_INT_FLAG_CLR;//«Â≥˝Timer0÷–∂œ±Í÷æ
+  78   1          T0_CT_MODE(0); //Timer0∂® ±/º∆ ˝ƒ£ Ω—°‘Ò0Œ™∂® ±ƒ£ Ω£¨1Œ™º∆ ˝ƒ£ Ω
+  79   1          T0_MODE_SET(1); //Timer0∂® ±ƒ£ Ω—°‘Ò£∫0£∫13bit∂® ±ªÚº∆ ˝ƒ£ Ω£¨1£∫16bit∂® ±£¨2£∫8bit÷ÿ‘ÿ∂® ±ªÚº∆ ˝ƒ£ Ω£¨3
+             -£∫8bit∂® ±ªÚº∆ ˝∫Õ8bit∂® ±ƒ£ Ω tiemr0_clk=(1/12)*sys_clk
+  80   1          
+  81   1          TH0 = (65536 - ((uint)((Timer0Us*1.0)*((12*1.0)/12.0))))>>8;
+  82   1          TL0 = (65536 - ((uint)((Timer0Us*1.0)*((12*1.0)/12.0))));
+  83   1        
+  84   1          
+  85   1          TH0_Reload = TH0;
+  86   1          TL0_Reload = TL0;
+  87   1          
+  88   1          #ifdef SNS_NUM
+  89   1            #if SNS_NUM
+                      ctk_soft_reset_max_count = (500000 / Timer0Us);//º∆À„∂® ±500msµƒ¥Œ ˝
+                    #endif
+  92   1          #endif
+  93   1          
+  94   1          #ifdef IICS_EN
+  95   1            #if IICS_EN
+                      sclen_soft_reset_max_count = (500000 / Timer0Us);//º∆À„∂® ±500msµƒ¥Œ ˝
+                    #endif
+  98   1          #endif
+  99   1          
+ 100   1          #ifdef IDLE_MODE
+                    #if IDLE_MODE
+                      Idle_Time_Count =  (1000 / Timer0Us);//º∆À„∂® ±1msµƒ¥Œ ˝
+                    #endif
+                  #endif
+ 105   1          
+ 106   1          #ifdef ADC_IS_OPEN
+                    #if ADC_IS_OPEN
+                        #if ADC_MODE
+                        ADC_Rest_Max_Count = (100000 / Timer0Us);//º∆À„∂® ±100msµƒ¥Œ ˝
+                        #endif
+                    #endif
+                  #endif
+ 113   1          
+ 114   1          T0_IE_SET;// πƒ‹Timer0÷–∂œ 
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 3   
+
+ 115   1          T0_RUN;//ø™∆ÙTimer0
+ 116   1          EA = 1;//ø™◊‹÷–∂œ   
+ 117   1        }
+ 118          //-----------------------------------------------------------------//
+ 119          //∫Ø ˝√˚≥∆£∫ void Timer0_ISR() interrupt 1
+ 120          //∫Ø ˝π¶ƒ‹£∫ ∂® ±∆˜0÷–∂œ◊”∫Ø ˝
+ 121          // ‰»Î≤Œ ˝£∫ Œﬁ
+ 122          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 123          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 124          //-----------------------------------------------------------------//
+ 125          void Timer0_ISR() interrupt 1
+ 126          {
+ 127   1        static uchar xdata addr_bak = 0;
+ 128   1        PUSH_REG_ADDR_SFR();
+ 129   1        TH0 = TH0+TH0_Reload;   
+ 130   1        TL0 = TL0+TL0_Reload;
+ 131   1        T0_INT_FLAG_CLR;//«Â≥˝Timer0÷–∂œ±Í÷æ
+ 132   1        if(++Tim10ms>=10)
+ 133   1        {
+ 134   2          Tim10ms=0;
+ 135   2          F10ms=1;
+ 136   2        }
+ 137   1        #ifdef SNS_NUM
+ 138   1          #if SNS_NUM
+                    Reset_Cnt_Add();
+                    if(keys_flag != 0)
+                    {
+                      long_key_clear_count++; 
+                    }
+                    else
+                    {
+                      long_key_clear_count = 0;
+                    }
+                    
+                    #ifdef IDLE_MODE
+                      #if IDLE_MODE
+                        if(keys_flag == 0)
+                        {
+                          
+                          if(Idle_Flag == 0)
+                          {
+                            Idle_Time_Count1++;
+                            if(Idle_Time_Count1 >= Idle_Time_Count)
+                            {
+                              Idle_Time_Count1 = 0;
+                              Idle_Wait_Count++;
+                              if(Idle_Wait_Count > (Step_In_Idle_Time-50))
+                              {
+                                  parallel_mode = 1;
+                                  
+                              }
+                              if(Idle_Wait_Count > Step_In_Idle_Time)
+                              {
+                                
+                                Idle_Wait_Count = 0;
+                                
+                                Idle_Flag = 1;
+                                                                        
+                              }
+                            }
+                          }
+                          else
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 4   
+
+                          {
+                              
+                          }
+                        }
+                        else
+                        {
+                            Idle_Flag = 0;
+                            Idle_Time_Count1 = 0;
+                            Idle_Wait_Count = 0;
+                        }
+                      
+                      #endif
+                    #endif
+                  #endif
+ 191   1        #endif
+ 192   1          
+ 193   1        #ifdef IICS_EN
+ 194   1          #if IICS_EN
+                    Set_SCLEN();
+                  #endif
+ 197   1        #endif
+ 198   1        
+ 199   1        #ifdef ADC_IS_OPEN
+                  #if ADC_IS_OPEN
+                    #if ADC_MODE
+                      ADC_Reset_Count();
+                    #endif
+                  #endif
+                #endif
+ 206   1        
+ 207   1        
+ 208   1        
+ 209   1        #ifdef VolDet_EN
+ 210   1          #if(VolDet_EN == 1)
+ 211   1          if(Low_Volotage_Flag == 1)
+ 212   1          {
+ 213   2            if(Low_Volotage_Flag_Count < 10000)
+ 214   2            {
+ 215   3              Low_Volotage_Flag_Count++;
+ 216   3              if(Low_Volotage_Flag_Count > 10)//∏˘æ› µº œÓƒøµ˜ ‘»∑»œ¥Œ ˝
+ 217   3              {
+ 218   4                Low_Volotage_Flag = 0;
+ 219   4                Low_Volotage_Flag_Count = 0;
+ 220   4                Low_Volotage_Flag_Confirm = 1;//VolDet_COUNT*(timer0∂® ±)
+ 221   4              }
+ 222   3            } 
+ 223   2          }
+ 224   1          if(Low_Volotage_Flag_Confirm == 1)
+ 225   1          {
+ 226   2            Low_Volotage_Flag_Confirm_count++;
+ 227   2            if(Low_Volotage_Flag_Confirm_count >= 30000)//»Ù∂® ±∆˜∂® ±Œ™1ms£¨30000∂‘”¶30sº∆ ˝«Â¡„£¨Low_Volotage_Fla
+             -g_Confirm«Â0£¨∏˘æ› µº œÓƒøµ˜ ‘
+ 228   2            {
+ 229   3              Low_Volotage_Flag_Confirm_count = 0;
+ 230   3              Low_Volotage_Flag_Confirm = 0;
+ 231   3              low_power = 0;
+ 232   3            }
+ 233   2          }
+ 234   1          #endif
+ 235   1        #endif
+ 236   1        POP_REG_ADDR_SFR();
+ 237   1      }
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 5   
+
+ 238          #endif
+ 239          
+ 240          //-----------------------------------------------------------------//
+ 241          //∫Ø ˝√˚≥∆£∫ void Timer1_Init(uint Timer1Us)
+ 242          //∫Ø ˝π¶ƒ‹£∫ ∂® ±∆˜0≥ı ºªØ
+ 243          // ‰»Î≤Œ ˝£∫ uint Timer1Us:∂® ±Timer1Us us ±º‰£¨Timer1Us»°÷µ∑∂Œß1~10000 
+ 244          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 245          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 246          //-----------------------------------------------------------------//
+ 247          #if ((Timer1_EN == 1))
+ 248          #pragma message "±‡“Î£¨void Timer1_Init(uint Timer1Us)∫Ø ˝"
+*** MESSAGE C286 IN LINE 248 OF Source\BF7613BMXX_XXXX_API_Timer.c: ±‡“Î£¨void Timer1_Init(uint Timer1Us)∫Ø 
+ 249          void Timer1_Init(uint Timer1Us)
+ 250          {
+ 251   1        EA = 0;//πÿ◊‹÷–∂œ£ª
+ 252   1        T1_IP_SET;//∏˘æ› µº ”¶‘À…Ë÷√”≈œ»º∂
+ 253   1        T1_INT_FLAG_CLR;//«Â≥˝Timer1÷–∂œ±Í÷æ
+ 254   1        T1_CT_MODE(0); //Timer1∂® ±/º∆ ˝ƒ£ Ω—°‘Ò0Œ™∂® ±ƒ£ Ω£¨1Œ™º∆ ˝ƒ£ Ω 
+ 255   1        T1_MODE_SET(1); //…Ë÷√Œ™16Œªº∆À„∆˜£¨tiemr1_clk=(1/12)*sys_clk
+ 256   1      
+ 257   1        
+ 258   1      //  TH1 = (65536 - ((uint)((Timer1Us*1.0)*((SYSCLK*1.0)/12.0))))>>8;//
+ 259   1      //  TL1 = (65536 - ((uint)((Timer1Us*1.0)*((SYSCLK*1.0)/12.0))));//
+ 260   1        
+ 261   1        TH1 = (65536 - ((uint)((Timer1Us*1.0)*((12*1.0)/12.0))))>>8;//SYSCLK=12MHz
+ 262   1        TL1 = (65536 - ((uint)((Timer1Us*1.0)*((12*1.0)/12.0))));//SYSCLK=12MHz
+ 263   1        
+ 264   1        
+ 265   1        TH1_Reload = TH1;
+ 266   1        TL1_Reload = TL1;
+ 267   1      
+ 268   1        T1_IE_SET;//ø™Timer1÷–∂œ πƒ‹ 
+ 269   1        T1_RUN;//ø™∆ÙTimer1
+ 270   1        EA = 1;//ø™◊‹÷–∂œ   
+ 271   1      }
+ 272          //-----------------------------------------------------------------//
+ 273          //∫Ø ˝√˚≥∆£∫ void Timer1_ISR() interrupt 3
+ 274          //∫Ø ˝π¶ƒ‹£∫ ∂® ±∆˜1÷–∂œ◊”∫Ø ˝
+ 275          // ‰»Î≤Œ ˝£∫ Œﬁ
+ 276          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 277          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 278          //-----------------------------------------------------------------//
+ 279          void Timer1_ISR() interrupt 3
+ 280          { 
+ 281   1        static uchar xdata addr_bak = 0;
+ 282   1        uchar p=0;
+ 283   1        PUSH_REG_ADDR_SFR();
+ 284   1        TH1 = TH1_Reload;   
+ 285   1        TL1 = TL1_Reload; 
+ 286   1        T1_INT_FLAG_CLR;//«Â≥˝Timer1÷–∂œ±Í÷æ
+ 287   1        if (ui_show_result) {
+ 288   2          ui_result_timer++;
+ 289   2          if (ui_result_timer >= 2000) {  // 3000ms = 3√Î
+ 290   3            ui_show_result = 0;
+ 291   3            ui_result_timer = 0;
+ 292   3            
+ 293   3            // ∑µªÿ¥˝ª˙◊¥Ã¨
+ 294   3            if (system_state == SYSTEM_PASSWORD) {
+ 295   4              system_state = SYSTEM_STANDBY;
+ 296   4              display_updated = 0;
+ 297   4              ResetAllDisplayFlags();
+ 298   4              password_input_mode = 0;
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 6   
+
+ 299   4              OLED_Clear(0);
+ 300   4            }
+ 301   3          }
+ 302   2        }
+ 303   1        
+ 304   1        // √‹¬Î ‰»Î≥¨ ±º∆ ±∆˜µ›‘ˆ
+ 305   1        if (system_state == SYSTEM_PASSWORD) {
+ 306   2          password_timeout_timer++;
+ 307   2          if (password_timeout_timer >= 30000) {  // 30√Î≥¨ ± (3000 * 10ms)
+ 308   3            password_timeout_timer = 0;
+ 309   3            if (!ui_show_result) {  // »Áπ˚≤ª «‘⁄œ‘ æΩ·π˚◊¥Ã¨
+ 310   4              system_state = SYSTEM_STANDBY;
+ 311   4              display_updated = 0;
+ 312   4              ResetAllDisplayFlags();
+ 313   4              password_input_mode = 0;
+ 314   4              OLED_Clear(0);
+ 315   4            }
+ 316   3          }
+ 317   2        }
+ 318   1        
+ 319   1        // Ω‚À¯≥¨ ±º∆ ±∆˜µ›‘ˆ
+ 320   1        if (unlocked) {
+ 321   2          unlock_timer++;
+ 322   2          if (unlock_timer >= 60000) {  // 60√Î≥¨ ± (6000 * 10ms = 60√Î)
+ 323   3            unlocked = 0;  // ◊‘∂Ø…œÀ¯
+ 324   3            unlock_timer = 0;
+ 325   3            display_updated = 0;  // À¢–¬œ‘ æ
+ 326   3                   // ≥πµ◊÷ÿ÷√À˘”–”Î∞¥º¸∫Õ√‹¬Îœ‡πÿµƒ◊¥Ã¨
+ 327   3              Key_Event = KEY_EVENT_NONE;
+ 328   3              Current_Key = 0;
+ 329   3              Key_Data = 0;
+ 330   3              long_press_active = 0;
+ 331   3              long_press_key = 0;
+ 332   3              long_press_counter = 0;
+ 333   3              
+ 334   3              // ÷ÿ÷√√‹¬Îœ‡πÿ◊¥Ã¨
+ 335   3              password_input_mode = 0;
+ 336   3              password_index = 0;
+ 337   3              memset(password_input, 0, PASSWORD_LENGTH);
+ 338   3              ui_show_result = 0;
+ 339   3              ui_result_timer = 0;
+ 340   3          }
+ 341   2        }
+ 342   1        if(led10_flash)
+ 343   1        {
+ 344   2          clean_counter++;
+ 345   2          T_LED10++;
+ 346   2          if (T_LED10 >= 1000) {  // ºŸ…Ë√ø1msµ˜”√“ª¥ŒProject
+ 347   3                  LED10 = ~LED10;  // ∑≠◊™LED10◊¥Ã¨
+ 348   3                  T_LED10 = 0;
+ 349   3              }
+ 350   2          switch(clean_step)
+ 351   2          {
+ 352   3            case 0:  // LED2…¡À∏5√Î
+ 353   3              if(clean_counter % 1000 < 500)  // 500ms¡¡£¨500ms√£¨1√Î÷‹∆⁄
+ 354   3              {
+ 355   4                LED2 = 1;  // LED2¡¡
+ 356   4              }
+ 357   3              else
+ 358   3              {
+ 359   4                LED2 = 0;  // LED2√
+ 360   4              }
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 7   
+
+ 361   3              // ∆‰À˚LED∂ºœ®√
+ 362   3              LED1 = 1; LED3 = 1; LED4 = 1; LED5 = 1; 
+ 363   3              LED6 = 1; LED7 = 1; LED8 = 1; LED9 = 1;
+ 364   3              
+ 365   3              if(clean_counter >= 4500)  // 5√Î∫ÛΩ¯»Îœ¬“ª≤Ω£®ºŸ…Ë÷–∂œ÷‹∆⁄1ms£©
+ 366   3              {
+ 367   4                clean_counter = 0;
+ 368   4                clean_step = 1;
+ 369   4                LED2 = 1;  // »∑±£LED2œ®√
+ 370   4              }
+ 371   3              break;
+ 372   3              
+ 373   3            case 1:  // LED4…¡À∏5√Î
+ 374   3              if(clean_counter % 1000 < 500)  // 500ms¡¡£¨500ms√£¨1√Î÷‹∆⁄
+ 375   3              {
+ 376   4                LED4 = 0;  // LED4¡¡
+ 377   4              }
+ 378   3              else
+ 379   3              {
+ 380   4                LED4 = 1;  // LED4√
+ 381   4              }
+ 382   3              // ∆‰À˚LED∂ºœ®√
+ 383   3              LED1 = 1; LED2 = 1; LED3 = 1; LED5 = 1; 
+ 384   3              LED6 = 1; LED7 = 1; LED8 = 1; LED9 = 1;
+ 385   3              
+ 386   3              if(clean_counter >= 5000)  // 5√Î∫ÛΩ¯»Îœ¬“ª≤Ω
+ 387   3              {
+ 388   4                clean_counter = 0;
+ 389   4                clean_step = 2;
+ 390   4                LED4 = 1;  // »∑±£LED4œ®√
+ 391   4              }
+ 392   3              break;
+ 393   3              
+ 394   3            case 2:  // LED6…¡À∏5√Î
+ 395   3              if(clean_counter % 1000 < 500)  // 500ms¡¡£¨500ms√£¨1√Î÷‹∆⁄
+ 396   3              {
+ 397   4                LED6 = 0;  // LED6¡¡
+ 398   4              }
+ 399   3              else
+ 400   3              {
+ 401   4                LED6 = 1;  // LED6√
+ 402   4              }
+ 403   3              // ∆‰À˚LED∂ºœ®√
+ 404   3              LED1 = 1; LED2 = 1; LED3 = 1; LED4 = 1; 
+ 405   3              LED5 = 1; LED7 = 1; LED8 = 1; LED9 = 1;
+ 406   3              
+ 407   3              if(clean_counter >= 5000)  // 5√Î∫ÛΩ¯»Îœ¬“ª≤Ω
+ 408   3              {
+ 409   4                clean_counter = 0;
+ 410   4                clean_step = 3;
+ 411   4                LED6 = 1;  // »∑±£LED6œ®√
+ 412   4              }
+ 413   3              break;
+ 414   3              
+ 415   3            case 3:  // LED8…¡À∏5√Î
+ 416   3              if(clean_counter % 1000 < 500)  // 500ms¡¡£¨500ms√£¨1√Î÷‹∆⁄
+ 417   3              {
+ 418   4                LED8 = 0;  // LED8¡¡
+ 419   4              }
+ 420   3              else
+ 421   3              {
+ 422   4                LED8 = 1;  // LED8√
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 8   
+
+ 423   4              }
+ 424   3              // ∆‰À˚LED∂ºœ®√
+ 425   3              LED1 = 1; LED2 = 1; LED3 = 1; LED4 = 1; 
+ 426   3              LED5 = 1; LED6 = 1; LED7 = 1; LED9 = 1;
+ 427   3              
+ 428   3              if(clean_counter >= 5000)  // 5√Î∫ÛÕÍ≥…“ª¬÷
+ 429   3              {
+ 430   4                clean_counter = 0;
+ 431   4                clean_step = 0;  // ªÿµΩµ⁄“ª≤Ω£¨ºÃ–¯—≠ª∑
+ 432   4                LED8 = 1;  // »∑±£LED8œ®√
+ 433   4                // ’‚¿Ôø…“‘ÃÌº”«Âœ¥ƒ£ ΩÕÍ≥…∫Ûµƒ¥¶¿Ì
+ 434   4                 led10_flash = 0; // »Áπ˚÷ª÷¥––“ª¬÷£¨ø…“‘«Â≥˝«Âœ¥ƒ£ Ω±Í÷æ
+ 435   4                
+ 436   4              }
+ 437   3              break;
+ 438   3          }
+ 439   2          
+ 440   2          // «Âœ¥ƒ£ Ωœ¬£¨≤ª π”√‘≠¿¥µƒLEDøÿ÷∆¬ﬂº≠
+ 441   2          led_flash = 0;  // »∑±£‘≠¿¥µƒLEDøÿ÷∆¬ﬂº≠≤ª∏…»≈
+ 442   2        }       
+ 443   1        else{LED10=0;T_LED10=0;
+ 444   2        
+ 445   2        if(led_flash==0)
+ 446   2        {
+ 447   3            LED1=0;         //¥˝ª˙◊¥Ã¨œ¬»´¡¡
+ 448   3            LED2=0;
+ 449   3            LED3=0;
+ 450   3            LED4=0;
+ 451   3            LED5=0;
+ 452   3            LED6=0;
+ 453   3            LED7=0;
+ 454   3            LED8=0;
+ 455   3            LED9=0;
+ 456   3            //LED10=0;
+ 457   3            T_LED=0;
+ 458   3        }
+ 459   2        else
+ 460   2        {
+ 461   3          T_LED++;
+ 462   3          if((T_LED>=1500)&&(T_LED<3000))
+ 463   3          {
+ 464   4            LED1=(LED_wait&0x01)?0:1;         //»´√
+ 465   4            LED2=(LED_wait&0x02)?0:1;
+ 466   4            LED3=(LED_wait&0x04)?0:1;
+ 467   4            LED4=(LED_wait&0x08)?0:1;
+ 468   4            LED5=(LED_wait&0x10)?0:1;
+ 469   4            LED6=(LED_wait&0x20)?0:1;
+ 470   4            LED7=(LED_wait&0x40)?0:1;
+ 471   4            LED8=(LED_wait&0x80)?0:1;
+ 472   4          }
+ 473   3          if(T_LED<1500)    //≈–∂œƒƒ∏ˆÕ®µ¿¡¡
+ 474   3          {
+ 475   4            if(led1_flash||LED_wait&0x01){LED1=0;}else{LED1=1;}
+ 476   4            if(led2_flash||LED_wait&0x02){LED2=0;}else{LED2=1;}
+ 477   4            if(led3_flash||LED_wait&0x04){LED3=0;}else{LED3=1;}
+ 478   4            if(led4_flash||LED_wait&0x08){LED4=0;}else{LED4=1;}
+ 479   4            if(led5_flash||LED_wait&0x10){LED5=0;}else{LED5=1;}
+ 480   4            if(led6_flash||LED_wait&0x20){LED6=0;}else{LED6=1;}
+ 481   4            if(led7_flash||LED_wait&0x40){LED7=0;}else{LED7=1;}
+ 482   4            if(led8_flash||LED_wait&0x80){LED8=0;}else{LED8=1;}
+ 483   4          }
+ 484   3          if(T_LED==3000){T_LED=0;}
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 9   
+
+ 485   3        }
+ 486   2        
+ 487   2      }
+ 488   1        
+ 489   1        POP_REG_ADDR_SFR();
+ 490   1        
+ 491   1      }
+ 492          #endif
+ 493          
+ 494          
+ 495          
+ 496          //-----------------------------------------------------------------//
+ 497          //∫Ø ˝√˚≥∆£∫ void Timer2_Init(unsigned int Timer2Ms)
+ 498          //∫Ø ˝π¶ƒ‹£∫ ∂® ±∆˜2≥ı ºªØ
+ 499          // ‰»Î≤Œ ˝£∫ unsigned int Timer2Ms:∂® ±ims ±º‰£¨i»°÷µ∑∂Œß1~1999
+ 500          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 501          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 502          //-----------------------------------------------------------------//
+ 503          #if Timer2_EN
+              
+                #pragma message "±‡“Î£¨void Timer2_Init(uint Timer2Ms)∫Ø ˝"
+                void Timer2_Init(unsigned int Timer2Ms)
+                {
+                  unsigned int data dat;
+                      
+                  EA = 0;//πÿ◊‹÷–∂œ£ª
+                  
+                  T2_IP_SET;//∏˘æ› µº ”¶‘À…Ë÷√”≈œ»º∂
+                  T2_INT_FLAG_CLR;//«Â≥˝Timer2÷–∂œ±Í÷æ
+                  T2_STOP;//bit0Œ™0 ±Õ£÷πº∆ ±£¨bit0Œ™1 ±ø™∆Ùº∆ ±
+                  dat = (Timer2Ms * 32.768)-1;//ƒ⁄≤øLIRC32K
+                  
+                  
+                  TIMER2_SET_H = dat/256;
+                  TIMER2_SET_L = dat%256;
+                  
+                  T2_MODE_SET(1);//bit1Œ™0 ± ÷∂Ø÷ÿ‘ÿƒ£ Ω£¨bit[1] 1Œ™ ±◊‘∂Ø÷ÿ‘ÿƒ£ Ω    
+                  T2_CNT_MODE_SET(0);//Timer2º∆ ˝≤ΩΩ¯ƒ£ Ω—°‘Ò£∫0£∫1∏ˆ ±÷”º∆ ˝≤ΩΩ¯£¨1£∫65536∏ˆ ±÷”º∆ ˝≤ΩΩ¯
+                  
+                  #if (TIMER2_CLK_SEL == 0)//0Œ™ƒ⁄≤øLIRC32K
+              
+                    T2_XTAL_SET(1);//Timer2 Õ‚≤øæß’Òø™πÿ,1Œ™πÿ£¨0Œ™ø™
+                    T2_CLK_SET(0);//Timer2∂® ± ±÷”—°‘Ò£∫0£∫ƒ⁄≤øLIRC32K£¨1£∫Õ‚≤øæß’Ò
+                  
+                  #elif (TIMER2_CLK_SEL == 1)//1Œ™Õ‚≤øæß’Ò32768Hz
+                    TRISD |= 0x0C;
+                    T2_XTAL_SET(0);//Timer2 Õ‚≤øæß’Òø™πÿ,1Œ™πÿ£¨0Œ™ø™
+                    T2_CLK_SET(1);//Timer2∂® ± ±÷”—°‘Ò£∫0£∫ƒ⁄≤øLIRC32K£¨1£∫Õ‚≤øæß’Ò 
+                  #else
+                  
+                  #endif
+                  
+                  T2_IE_SET;//ø™∆ÙTimer2÷–∂œ πƒ‹
+                  T2_RUN;//ø™∆ÙTimer2
+                  EA = 1;//ø™◊‹÷–∂œ 
+                
+                }
+              #endif
+ 543          //-----------------------------------------------------------------//
+ 544          //∫Ø ˝√˚≥∆£∫ void Timer2_WDT_ISR() interrupt 14
+ 545          //∫Ø ˝π¶ƒ‹£∫ Timer2_WDT_ISR÷–∂œ◊”∫Ø ˝
+ 546          // ‰»Î≤Œ ˝£∫ Œﬁ
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 10  
+
+ 547          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 548          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 549          //-----------------------------------------------------------------//
+ 550          void Timer2_WDT_ISR() interrupt 14
+ 551          {
+ 552   1        static uchar xdata addr_bak = 0;
+ 553   1        PUSH_REG_ADDR_SFR();
+ 554   1        if(INT_PE_STAT & 0x02)
+ 555   1        {
+ 556   2            INT_PE_STAT &= ~0x02;IRCON1 &= ~0x80;//«Â≥˝ø¥√≈π∑÷–∂œ±Í÷æ 
+ 557   2            
+ 558   2        }
+ 559   1        if(INT_PE_STAT & 0x01)
+ 560   1        {
+ 561   2      
+ 562   2            T2_INT_FLAG_CLR;//«Â≥˝Timer2÷–∂œ±Í÷æŒª
+ 563   2            
+ 564   2        }
+ 565   1        POP_REG_ADDR_SFR();
+ 566   1      }
+ 567          
+ 568          
+ 569          //-----------------------------------------------------------------//
+ 570          //∫Ø ˝√˚≥∆£∫ void Reset_Cnt_Add()
+ 571          //∫Ø ˝π¶ƒ‹£∫ CTK/IIC/Õ‚≤ø÷–∂œ≥ˆ¥Ìº∆ ˝∆˜¿€º”∫Ø ˝
+ 572          // ‰»Î≤Œ ˝£∫ Œﬁ
+ 573          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 574          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 575          //-----------------------------------------------------------------//
+ 576            #if Timer0_EN
+ 577            #ifdef SNS_NUM
+ 578              #if SNS_NUM
+                  void Reset_Cnt_Add()
+                  {
+                      ctk_soft_reset_count++;
+                  
+                      if(ctk_soft_reset_count >= ctk_soft_reset_max_count)
+                      {
+                        ctk_soft_reset_count = 0;
+                        SOFT_RST = 0x55;
+                      }
+                  }
+                  #endif
+ 590            #endif
+ 591            #endif
+ 592          
+ 593          //-----------------------------------------------------------------//
+ 594          //∫Ø ˝√˚≥∆£∫ void Set_SCLEN(void)
+ 595          //∫Ø ˝π¶ƒ‹£∫ º∆ ˝≈–∂œª÷∏¥SCLEN£¨∂® ±∆˜0ø™∆Ù”––ß£¨Ω®“È∂® ± ±º‰…Ë÷√Œ™1Ms
+ 596          // ‰»Î≤Œ ˝£∫ Œﬁ
+ 597          // ‰≥ˆ≤Œ ˝£∫ Œﬁ
+ 598          //∑µ ªÿ ÷µ£∫ Œﬁ
+ 599          //-----------------------------------------------------------------//
+ 600          #if Timer0_EN
+ 601          #ifdef IICS_EN
+ 602            #if IICS_EN
+                void Set_SCLEN(void)
+                {
+              
+                    if(SCLEN == 0)
+                    {
+                      sclen_soft_reset_count++;//SCLENŒ¥ Õ∑≈º∆ ˝
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_TIMER                                         01/28/2026 09:42:58 PAGE 11  
+
+                      if(sclen_soft_reset_count >= sclen_soft_reset_max_count)
+                      {
+                        SCLEN_SET;
+                        sclen_soft_reset_count = 0;             
+                      }         
+                    }
+                    else
+                    {
+                      sclen_soft_reset_count = 0; 
+                    }
+                    
+                }
+                #endif
+ 622          #endif
+ 623          #endif
+ 624          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1536    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =     21       5
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      1    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

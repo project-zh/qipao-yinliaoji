@@ -1,0 +1,218 @@
+C51 COMPILER V9.52.0.0   IIC                                                               01/28/2026 09:42:58 PAGE 1   
+
+
+C51 COMPILER V9.52.0.0, COMPILATION OF MODULE IIC
+OBJECT MODULE PLACED IN .\Output\iic.obj
+COMPILER INVOKED BY: C:\Keil_v4\C51\BIN\C51.EXE User\iic.c LARGE OMF2 BROWSE INCDIR(.\Inc;.\User) DEBUG PRINT(.\List\iic
+                    -.lst) TABS(2) OBJECT(.\Output\iic.obj)
+
+line level    source
+
+   1          #include "iic.h"
+   2          
+   3          /********************* IIC ʱ *********************/
+   4          
+   5          /**
+   6           * @brief IIC ʼ
+   7           */
+   8          void IIC_Init(void)
+   9          {
+  10   1          IIC_SDA_OUT();
+  11   1          IIC_SCL_SET();
+  12   1          IIC_SDA_SET();
+  13   1      }
+  14          
+  15          
+  16          void IIC_Start_Transmission(void)
+  17          {
+  18   1          IIC_SDA_OUT();
+  19   1          IIC_SDA_SET();
+  20   1          IIC_SCL_SET();
+  21   1          Delay_us(IIC_DELAY_US);
+  22   1          IIC_SDA_CLR();
+  23   1          Delay_us(IIC_DELAY_US);
+  24   1          IIC_SCL_CLR();
+  25   1      }
+  26          
+  27          void IIC_Stop_Transmission(void)
+  28          {
+  29   1          IIC_SDA_OUT();
+  30   1          IIC_SCL_CLR();
+  31   1          IIC_SDA_CLR();
+  32   1          Delay_us(IIC_DELAY_US);
+  33   1          IIC_SCL_SET();
+  34   1          Delay_us(IIC_DELAY_US);
+  35   1          IIC_SDA_SET();
+  36   1          Delay_us(IIC_DELAY_US);
+  37   1      }
+  38          
+  39          
+  40          uint8_t IIC_Wait_Ack(void)
+  41          {
+  42   1          uint8_t ack = 1;
+  43   1          
+  44   1          IIC_SDA_IN();
+  45   1          IIC_SCL_SET();
+  46   1          Delay_us(IIC_DELAY_US);
+  47   1          
+  48   1          if (IIC_SDA_READ() == 0) {
+  49   2              ack = 0;  // �յ�Ӧ��
+  50   2          }
+  51   1          
+  52   1          IIC_SCL_CLR();
+  53   1          IIC_SDA_OUT();
+  54   1          
+C51 COMPILER V9.52.0.0   IIC                                                               01/28/2026 09:42:58 PAGE 2   
+
+  55   1          return ack;
+  56   1      }
+  57          
+  58          
+  59          void IIC_Send_Ack(void)
+  60          {
+  61   1          IIC_SDA_OUT();
+  62   1          IIC_SDA_CLR();
+  63   1          Delay_us(IIC_DELAY_US);
+  64   1          IIC_SCL_SET();
+  65   1          Delay_us(IIC_DELAY_US);
+  66   1          IIC_SCL_CLR();
+  67   1      }
+  68          
+  69          
+  70          void IIC_Send_Nack(void)
+  71          {
+  72   1          IIC_SDA_OUT();
+  73   1          IIC_SDA_SET();
+  74   1          Delay_us(IIC_DELAY_US);
+  75   1          IIC_SCL_SET();
+  76   1          Delay_us(IIC_DELAY_US);
+  77   1          IIC_SCL_CLR();
+  78   1      }
+  79          
+  80          
+  81          void IIC_Send_Byte(uint8_t dat)
+  82          {
+  83   1          uint8_t i;    
+  84   1          IIC_SDA_OUT();
+  85   1          
+  86   1          for (i = 0; i < 8; i++) {
+  87   2              IIC_SCL_CLR();
+  88   2              Delay_us(IIC_DELAY_US);
+  89   2              
+  90   2              if (dat & 0x80) {
+  91   3                  IIC_SDA_SET();
+  92   3              } else {
+  93   3                  IIC_SDA_CLR();
+  94   3              }
+  95   2              
+  96   2              dat <<= 1;
+  97   2              Delay_us(IIC_DELAY_US);
+  98   2              IIC_SCL_SET();
+  99   2              Delay_us(IIC_DELAY_US);
+ 100   2          }
+ 101   1          
+ 102   1          IIC_SCL_CLR();
+ 103   1      }
+ 104          
+ 105          
+ 106          uint8_t IIC_Read_Byte(uint8_t ack)
+ 107          {
+ 108   1          uint8_t i, dat = 0;
+ 109   1          
+ 110   1          IIC_SDA_IN();
+ 111   1          
+ 112   1          for (i = 0; i < 8; i++) {
+ 113   2              IIC_SCL_CLR();
+ 114   2              Delay_us(IIC_DELAY_US);
+ 115   2              IIC_SCL_SET();
+ 116   2              Delay_us(IIC_DELAY_US);
+C51 COMPILER V9.52.0.0   IIC                                                               01/28/2026 09:42:58 PAGE 3   
+
+ 117   2              
+ 118   2              dat <<= 1;
+ 119   2              if (IIC_SDA_READ()) {
+ 120   3                  dat |= 0x01;
+ 121   3              }
+ 122   2          }
+ 123   1          
+ 124   1          if (ack) {
+ 125   2              IIC_Send_Ack();
+ 126   2          } else {
+ 127   2              IIC_Send_Nack();
+ 128   2          }
+ 129   1          
+ 130   1          IIC_SDA_OUT();
+ 131   1          
+ 132   1          return dat;
+ 133   1      }
+ 134          
+ 135          
+ 136          
+ 137          
+ 138          void IIC_Write_Command(uint8_t cmd)
+ 139          {
+ 140   1          IIC_Start_Transmission();
+ 141   1          IIC_Send_Byte(IIC_SLAVE_ADDR);
+ 142   1          IIC_Wait_Ack();
+ 143   1          IIC_Send_Byte(0x00);        
+ 144   1          IIC_Wait_Ack();
+ 145   1          IIC_Send_Byte(cmd);
+ 146   1          IIC_Wait_Ack();
+ 147   1          IIC_Stop_Transmission();
+ 148   1      }
+ 149          
+ 150          
+ 151          void IIC_Write_Data(uint8_t dat)
+ 152          {
+ 153   1          IIC_Start_Transmission();
+ 154   1          IIC_Send_Byte(IIC_SLAVE_ADDR);
+ 155   1          IIC_Wait_Ack();
+ 156   1          IIC_Send_Byte(0x40);       
+ 157   1          IIC_Wait_Ack();
+ 158   1          IIC_Send_Byte(dat);
+ 159   1          IIC_Wait_Ack();
+ 160   1          IIC_Stop_Transmission();
+ 161   1      }
+ 162          
+ 163          /**
+ 164           * @brief  OLED д
+ 165           * @param data 
+ 166           * @param count 
+ 167           */
+ 168          void IIC_Write_MultiData(uint8_t dat, uint16_t count)
+ 169          {
+ 170   1          uint16_t i;
+ 171   1          
+ 172   1          IIC_Start_Transmission();
+ 173   1          IIC_Send_Byte(IIC_SLAVE_ADDR);
+ 174   1          IIC_Wait_Ack();
+ 175   1          IIC_Send_Byte(0x40);        // д
+ 176   1          IIC_Wait_Ack();
+ 177   1          
+ 178   1          for (i = 0; i < count; i++) {
+C51 COMPILER V9.52.0.0   IIC                                                               01/28/2026 09:42:58 PAGE 4   
+
+ 179   2              IIC_Send_Byte(dat);
+ 180   2              IIC_Wait_Ack();
+ 181   2          }
+ 182   1          
+ 183   1          IIC_Stop_Transmission();
+ 184   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    491    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----      13
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

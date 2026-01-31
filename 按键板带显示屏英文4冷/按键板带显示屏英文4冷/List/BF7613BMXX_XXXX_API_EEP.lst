@@ -1,0 +1,871 @@
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 1   
+
+
+C51 COMPILER V9.52.0.0, COMPILATION OF MODULE BF7613BMXX_XXXX_API_EEP
+OBJECT MODULE PLACED IN .\Output\BF7613BMXX_XXXX_API_EEP.obj
+COMPILER INVOKED BY: C:\Keil_v4\C51\BIN\C51.EXE Source\BF7613BMXX_XXXX_API_EEP.c LARGE OMF2 BROWSE INCDIR(.\Inc;.\User) 
+                    -DEBUG PRINT(.\List\BF7613BMXX_XXXX_API_EEP.lst) TABS(2) OBJECT(.\Output\BF7613BMXX_XXXX_API_EEP.obj)
+
+line level    source
+
+   1          #include "Config.h"
+   2              
+   3            #if (EEPROM_EN == 1)
+   4              #pragma message "±àÒë,EEPROM¹¦ÄÜ"
+*** MESSAGE C286 IN LINE 4 OF Source\BF7613BMXX_XXXX_API_EEP.c: ±àÒë,EEPROM¹¦ÄÜ
+   5              
+   6          uint8 xdata EepromPage=0; //ÉÈÇøÒ³
+   7          uint8 xdata EeprombPage=0;  //±¸·ÝÒ³
+   8          uint8 xdata EeprombAdr=0; //ÉÈÇøµØÖ·
+   9          uint8 xdata EepromAdr=0;  //±¸·ÝµØÖ·
+  10          
+  11          //eeprom
+  12          bit EepromErasef=0;
+  13          bit EepromErasebf=0;
+  14          bit ReadEepromf=0;
+  15          bit WriteEepromf=0;
+  16          bit WriteICf=0;
+  17          bit WriteICfBuf=0;
+  18          bit WriteIC1minf=0;
+  19          uint16 DFil3Cnt=0;
+  20          extern xdata uint heat_temp_upper;
+  21          extern xdata uint heat_temp_lower;
+  22          extern uint cold_temp_upper;
+  23          extern uint cold_temp_lower;
+  24          extern uint cold1_temp_upper;
+  25          extern uint cold1_temp_lower;
+  26          extern xdata uint powder_time[8];
+  27          extern xdata uint water_time[8];
+  28          extern xdata uint price[8];
+  29          extern xdata uint max_cups[8];
+  30          extern xdata uint sold_cups[8];
+  31          extern uchar set_num[21];
+  32          //*******************************************************************************
+  33          //µÚÒ»²½£ºÉèÖÃ³¤¶È***************************************************************
+  34          #define DATA_LENGTH1 140//ÓÐÐ§Êý¾Ý³¤¶È£¬³ýÈ¥Ð£Ñé
+  35          #define DATA_LENGTH2 (DATA_LENGTH1+1)//ËùÓÐÊý¾Ý³¤¶È£¬°üÀ¨Ð£Ñé  DATA_LENGTH1+1
+  36          #define LAST_DATA_HEAD ((512/DATA_LENGTH2-1)*DATA_LENGTH2)//×îºóÒ»×éÊý¾ÝµÄÊý¾ÝÍ·  ((512/DATA_LENGTH2-1)*DA
+             -TA_LENGTH2)//×îºóÒ»×éÊý¾ÝµÄÊý¾ÝÍ·
+  37          
+  38          uint8 xdata EpDatBuf[DATA_LENGTH2];//²Ù×÷eepromd µÄÊý¾Ý»º´æ
+  39          
+  40          //*******************************************************************************
+  41          //µÚ¶þ²½£º¼ÓÔØÊý¾Ý***************************************************************
+  42          
+  43          void ReadOut()
+  44          { 
+  45   1        heat_temp_upper=*((uint16*)(EpDatBuf+0));
+  46   1        heat_temp_lower=*((uint16*)(EpDatBuf+2));
+  47   1        cold_temp_upper=*((uint16*)(EpDatBuf+4));
+  48   1        cold_temp_lower=*((uint16*)(EpDatBuf+6));
+  49   1        cold1_temp_upper=*((uint16*)(EpDatBuf+8));
+  50   1        cold1_temp_lower=*((uint16*)(EpDatBuf+10));
+  51   1        powder_time[0]=*((uint16*)(EpDatBuf+12));
+  52   1        powder_time[1]=*((uint16*)(EpDatBuf+14));
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 2   
+
+  53   1        powder_time[2]=*((uint16*)(EpDatBuf+16));
+  54   1        powder_time[3]=*((uint16*)(EpDatBuf+18));
+  55   1        powder_time[4]=*((uint16*)(EpDatBuf+20));
+  56   1        powder_time[5]=*((uint16*)(EpDatBuf+22));
+  57   1        powder_time[6]=*((uint16*)(EpDatBuf+24));
+  58   1        powder_time[7]=*((uint16*)(EpDatBuf+26));
+  59   1        water_time[0]=*((uint16*)(EpDatBuf+28));
+  60   1        water_time[1]=*((uint16*)(EpDatBuf+30));
+  61   1        water_time[2]=*((uint16*)(EpDatBuf+32));
+  62   1        water_time[3]=*((uint16*)(EpDatBuf+34));
+  63   1        water_time[4]=*((uint16*)(EpDatBuf+36));
+  64   1        water_time[5]=*((uint16*)(EpDatBuf+38));
+  65   1        water_time[6]=*((uint16*)(EpDatBuf+40));
+  66   1        water_time[7]=*((uint16*)(EpDatBuf+42));
+  67   1        price[0]=*((uint16*)(EpDatBuf+44));
+  68   1        price[1]=*((uint16*)(EpDatBuf+46));
+  69   1        price[2]=*((uint16*)(EpDatBuf+48));
+  70   1        price[3]=*((uint16*)(EpDatBuf+50));
+  71   1        price[4]=*((uint16*)(EpDatBuf+52));
+  72   1        price[5]=*((uint16*)(EpDatBuf+54));
+  73   1        price[6]=*((uint16*)(EpDatBuf+56));
+  74   1        price[7]=*((uint16*)(EpDatBuf+58));
+  75   1        max_cups[0]=*((uint16*)(EpDatBuf+60));
+  76   1        max_cups[1]=*((uint16*)(EpDatBuf+62));
+  77   1        max_cups[2]=*((uint16*)(EpDatBuf+64));
+  78   1        max_cups[3]=*((uint16*)(EpDatBuf+66));
+  79   1        max_cups[4]=*((uint16*)(EpDatBuf+68));
+  80   1        max_cups[5]=*((uint16*)(EpDatBuf+70));
+  81   1        max_cups[6]=*((uint16*)(EpDatBuf+72));
+  82   1        max_cups[7]=*((uint16*)(EpDatBuf+74));
+  83   1        sold_cups[0]=*((uint16*)(EpDatBuf+76));
+  84   1        sold_cups[1]=*((uint16*)(EpDatBuf+78));
+  85   1        sold_cups[2]=*((uint16*)(EpDatBuf+80));
+  86   1        sold_cups[3]=*((uint16*)(EpDatBuf+82));
+  87   1        sold_cups[4]=*((uint16*)(EpDatBuf+84));
+  88   1        sold_cups[5]=*((uint16*)(EpDatBuf+86));
+  89   1        sold_cups[6]=*((uint16*)(EpDatBuf+88));
+  90   1        sold_cups[7]=*((uint16*)(EpDatBuf+90));
+  91   1        set_num[0]=*((uint16*)(EpDatBuf+92));
+  92   1        set_num[1]=*((uint16*)(EpDatBuf+94));
+  93   1        set_num[2]=*((uint16*)(EpDatBuf+96));
+  94   1        set_num[3]=*((uint16*)(EpDatBuf+98));
+  95   1        set_num[4]=*((uint16*)(EpDatBuf+100));
+  96   1        set_num[5]=*((uint16*)(EpDatBuf+102));
+  97   1        set_num[6]=*((uint16*)(EpDatBuf+104));
+  98   1        set_num[7]=*((uint16*)(EpDatBuf+106));
+  99   1        set_num[8]=*((uint16*)(EpDatBuf+108));
+ 100   1        set_num[9]=*((uint16*)(EpDatBuf+110));
+ 101   1        set_num[10]=*((uint16*)(EpDatBuf+112));
+ 102   1        set_num[11]=*((uint16*)(EpDatBuf+114));
+ 103   1        set_num[12]=*((uint16*)(EpDatBuf+116));
+ 104   1        set_num[13]=*((uint16*)(EpDatBuf+118));
+ 105   1        set_num[14]=*((uint16*)(EpDatBuf+120));
+ 106   1        set_num[15]=*((uint16*)(EpDatBuf+122));
+ 107   1        set_num[16]=*((uint16*)(EpDatBuf+124));
+ 108   1        set_num[17]=*((uint16*)(EpDatBuf+126));
+ 109   1        set_num[18]=*((uint16*)(EpDatBuf+128));
+ 110   1        set_num[19]=*((uint16*)(EpDatBuf+130));
+ 111   1        set_num[20]=*((uint16*)(EpDatBuf+132));
+ 112   1      //  set_num[21]=*((uint16*)(EpDatBuf+134));
+ 113   1        
+ 114   1      
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 3   
+
+ 115   1      }
+ 116          void ReadInit()
+ 117          {
+ 118   1        
+ 119   1      //  SetMember.CupSum[0] =               0    ;  
+ 120   1      //  SetMember.CupSum[1] =               0     ; 
+ 121   1      //  SetMember.CupSum[2] =               0     ; 
+ 122   1      //  SetMember.CupSum[3] =               0     ; 
+ 123   1      //  SetMember.CupSum[4] =               0     ; 
+ 124   1      //  SetMember.CupSum[5] =               0     ; 
+ 125   1      //  SetMember.CupSum[6] =               0     ; 
+ 126   1      //  SetMember.Water[0]  =               90  ; 
+ 127   1      //  SetMember.Water[1]  =               90  ; 
+ 128   1      //  SetMember.Water[2]  =               90  ; 
+ 129   1      //  SetMember.Water[3]  =               90  ; 
+ 130   1      //  SetMember.Water[4]  =               90  ; 
+ 131   1      //  SetMember.Water[5]  =               90  ; 
+ 132   1      //  SetMember.Water[6]  =               90  ; 
+ 133   1      //  SetMember.Water[7]  =               90  ; 
+ 134   1      //  SetMember.Water[8]  =               90  ; 
+ 135   1      //  SetMember.Water[9]  =               90  ; 
+ 136   1      //  SetMember.Water[10]   =             90  ; 
+ 137   1      //  SetMember.Dusty[0]  =               70    ; 
+ 138   1      //  SetMember.Dusty[1]  =               70    ; 
+ 139   1      //  SetMember.Dusty[2]  =               70    ; 
+ 140   1      //  SetMember.Dusty[3]  =               70    ; 
+ 141   1      //  SetMember.Dusty[4]  =               70    ; 
+ 142   1      //  SetMember.Dusty[5]  =               70    ; 
+ 143   1      //  SetMember.Dusty[6]  =               70    ;
+ 144   1      //  SetMember.Dusty[7]  =               70    ; 
+ 145   1      //  SetMember.Dusty[8]  =               70    ; 
+ 146   1      //  SetMember.Dusty[9]  =               70    ; 
+ 147   1      //  SetMember.Dusty[10]   =               70    ;
+ 148   1      //  SetMember.HotTempL              =               85  ; 
+ 149   1      //  SetMember.HotTempH              =               90  ; 
+ 150   1      //  SetMember.ColdTempL             =               5  ;  
+ 151   1      //  SetMember.ColdTempH             =               10 ;  
+ 152   1      //  SetMember.CupOutSum[0]  =             30  ;
+ 153   1      //  SetMember.CupOutSum[1]  =             30  ;
+ 154   1      //  SetMember.CupOutSum[2]  =             30  ;
+ 155   1      //  SetMember.CupOutSum[3]  =             30  ;
+ 156   1      //  SetMember.CupOutSum[4]  =             30  ;
+ 157   1      //  SetMember.CupOutSum[5]  =             30  ;
+ 158   1      //  SetMember.CupOutSum[6]  =             30  ;
+ 159   1      //  SetMember.StartCupSum[0]  =           30  ;
+ 160   1      //  SetMember.StartCupSum[1]  =                     30  ;
+ 161   1      //  SetMember.StartCupSum[2]  =                     30  ;
+ 162   1      //  SetMember.StartCupSum[3]  =                     30  ;
+ 163   1      //  SetMember.StartCupSum[4]  =                     30  ;
+ 164   1      //  SetMember.StartCupSum[5]  =                     30  ;
+ 165   1      //  SetMember.StartCupSum[6]  =                     30  ;
+ 166   1      //  FLockFuction              =           0 ;
+ 167   1      //  FKeepCupSumFuction        =           0 ;
+ 168   1      //  FAutoCleanFuction         =           0 ;
+ 169   1      //  FMakeModFuction           =           0 ;
+ 170   1      //  FLXDustyFuction           =           0 ;
+ 171   1      //  MakeMod                   =           0 ;
+ 172   1      //  WifiCommand.Mode          =           0 ;
+ 173   1      }
+ 174          void WriteIn()
+ 175          {
+ 176   1        *((uint16*)(EpDatBuf+0))=heat_temp_upper;
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 4   
+
+ 177   1        *((uint16*)(EpDatBuf+2))=heat_temp_lower;
+ 178   1        *((uint16*)(EpDatBuf+4))=cold_temp_upper;
+ 179   1        *((uint16*)(EpDatBuf+6))=cold_temp_lower;
+ 180   1        *((uint16*)(EpDatBuf+8))=cold1_temp_upper;
+ 181   1        *((uint16*)(EpDatBuf+10))=cold1_temp_lower;
+ 182   1        *((uint16*)(EpDatBuf+12))=powder_time[0];
+ 183   1        *((uint16*)(EpDatBuf+14))=powder_time[1];
+ 184   1        *((uint16*)(EpDatBuf+16))=powder_time[2];
+ 185   1        *((uint16*)(EpDatBuf+18))=powder_time[3];
+ 186   1        *((uint16*)(EpDatBuf+20))=powder_time[4];
+ 187   1        *((uint16*)(EpDatBuf+22))=powder_time[5];
+ 188   1        *((uint16*)(EpDatBuf+24))=powder_time[6];
+ 189   1        *((uint16*)(EpDatBuf+26))=powder_time[7];
+ 190   1        *((uint16*)(EpDatBuf+28))=water_time[0];
+ 191   1        *((uint16*)(EpDatBuf+30))=water_time[1];
+ 192   1        *((uint16*)(EpDatBuf+32))=water_time[2];
+ 193   1        *((uint16*)(EpDatBuf+34))=water_time[3];
+ 194   1        *((uint16*)(EpDatBuf+36))=water_time[4];
+ 195   1        *((uint16*)(EpDatBuf+38))=water_time[5];
+ 196   1        *((uint16*)(EpDatBuf+40))=water_time[6];
+ 197   1        *((uint16*)(EpDatBuf+42))=water_time[7];
+ 198   1        *((uint16*)(EpDatBuf+44))=price[0];
+ 199   1        *((uint16*)(EpDatBuf+46))=price[1];
+ 200   1        *((uint16*)(EpDatBuf+48))=price[2];
+ 201   1        *((uint16*)(EpDatBuf+50))=price[3];
+ 202   1        *((uint16*)(EpDatBuf+52))=price[4];
+ 203   1        *((uint16*)(EpDatBuf+54))=price[5];
+ 204   1        *((uint16*)(EpDatBuf+56))=price[6];
+ 205   1        *((uint16*)(EpDatBuf+58))=price[7];
+ 206   1        *((uint16*)(EpDatBuf+60))=max_cups[0];
+ 207   1        *((uint16*)(EpDatBuf+62))=max_cups[1];
+ 208   1        *((uint16*)(EpDatBuf+64))=max_cups[2];
+ 209   1        *((uint16*)(EpDatBuf+66))=max_cups[3];
+ 210   1        *((uint16*)(EpDatBuf+68))=max_cups[4];
+ 211   1        *((uint16*)(EpDatBuf+70))=max_cups[5];
+ 212   1        *((uint16*)(EpDatBuf+72))=max_cups[6];
+ 213   1        *((uint16*)(EpDatBuf+74))=max_cups[7];
+ 214   1        *((uint16*)(EpDatBuf+76))=sold_cups[0];
+ 215   1        *((uint16*)(EpDatBuf+78))=sold_cups[1];
+ 216   1        *((uint16*)(EpDatBuf+80))=sold_cups[2];
+ 217   1        *((uint16*)(EpDatBuf+82))=sold_cups[3];
+ 218   1        *((uint16*)(EpDatBuf+84))=sold_cups[4];
+ 219   1        *((uint16*)(EpDatBuf+86))=sold_cups[5];
+ 220   1        *((uint16*)(EpDatBuf+88))=sold_cups[6];
+ 221   1        *((uint16*)(EpDatBuf+90))=sold_cups[7];
+ 222   1        *((uint16*)(EpDatBuf+92))=set_num[0];
+ 223   1        *((uint16*)(EpDatBuf+94))=set_num[1];
+ 224   1        *((uint16*)(EpDatBuf+96))=set_num[2];
+ 225   1        *((uint16*)(EpDatBuf+98))=set_num[3];
+ 226   1        *((uint16*)(EpDatBuf+100))=set_num[4];
+ 227   1        *((uint16*)(EpDatBuf+102))=set_num[5];
+ 228   1        *((uint16*)(EpDatBuf+104))=set_num[6];
+ 229   1        *((uint16*)(EpDatBuf+106))=set_num[7];
+ 230   1        *((uint16*)(EpDatBuf+108))=set_num[8];
+ 231   1        *((uint16*)(EpDatBuf+110))=set_num[9];
+ 232   1        *((uint16*)(EpDatBuf+112))=set_num[10];
+ 233   1        *((uint16*)(EpDatBuf+114))=set_num[11];
+ 234   1        *((uint16*)(EpDatBuf+116))=set_num[12];
+ 235   1        *((uint16*)(EpDatBuf+118))=set_num[13];
+ 236   1        *((uint16*)(EpDatBuf+120))=set_num[14];
+ 237   1        *((uint16*)(EpDatBuf+122))=set_num[15];
+ 238   1        *((uint16*)(EpDatBuf+124))=set_num[16];
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 5   
+
+ 239   1        *((uint16*)(EpDatBuf+126))=set_num[17];
+ 240   1        *((uint16*)(EpDatBuf+128))=set_num[18];
+ 241   1        *((uint16*)(EpDatBuf+130))=set_num[19];
+ 242   1        *((uint16*)(EpDatBuf+132))=set_num[20];
+ 243   1      }
+ 244          //½áÊø***************************************************************************
+ 245          
+ 246          
+ 247          //uchar xdata Eeprom_Write_Buffer[10] = {0};
+ 248          //    void Eeprom_Init(void);
+ 249          //    void Eeprom_Erase_Page(void);
+ 250          //    bit Eeprom_Write_Byte(uchar page,uint addr,uchar write_byte);
+ 251          //    bit Eeprom_Write_NBytes(uchar page,uint addr,uchar *write_data,uint length);
+ 252          //    uchar Eeprom_Read_Byte(uchar page,uint Byte_N);
+ 253          //    void NVR_Erase_Page(uchar nvr);
+ 254              
+ 255              //-----------------------------------------------------------------//
+ 256              //º¯ÊýÃû³Æ£º void Eeprom_Init(void)
+ 257              //º¯Êý¹¦ÄÜ£º Eeprom_Init²ÁÐ´Ê±¼ä³õÊ¼»¯
+ 258              //ÊäÈë²ÎÊý£º ÎÞ
+ 259              //Êä³ö²ÎÊý£º ÎÞ
+ 260              //·µ »Ø Öµ£º ÎÞ
+ 261              //-----------------------------------------------------------------//
+ 262              void Eeprom_Init(void)
+ 263              {
+ 264   1            EEP_SEL(1);//Ñ¡ÔñEEP
+ 265   1            EEPROM_ERASE_TIMER_SET(4);//EEP_SELECT=0Ê±£¬²Á³öÊ±¼äÑ¡Ôñ(0~9):1ms~10ms(²½½ø1ms)+0.13ms,>9:9.13ms£¬EEP_S
+             -ELECT=1Ê±£¬²Á³öÊ±¼äÑ¡Ôñ(0~9):0.5ms~5ms(²½½ø1ms)+0.0652ms,>9:4.5652ms£¬ÍÆ¼ö5ms
+ 266   1            EEPROM_WRITE_TIMER_SET();//×Ö½ÚÐ´Ê±¼äÑ¡Ôñ(23.5)us
+ 267   1          }
+ 268              
+ 269              //-----------------------------------------------------------------//
+ 270              //º¯ÊýÃû³Æ£º void Eeprom_Erase_Page(void)
+ 271              //º¯Êý¹¦ÄÜ£º EepromÒ³²Á³ý
+ 272              //ÊäÈë²ÎÊý£º ÎÞ
+ 273              //Êä³ö²ÎÊý£º ÎÞ
+ 274              //·µ »Ø Öµ£º ÎÞ
+ 275              //-----------------------------------------------------------------//
+ 276          //    void Eeprom_Erase_Page(void)
+ 277          //    {
+ 278          //      #ifdef IICS_EN
+ 279          //        #if IICS_EN
+ 280          //          IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 281          //        #endif
+ 282          //      #endif
+ 283          //      
+ 284          //      #ifdef TRACEMODE
+ 285          //        #if TRACEMODE
+ 286          //          IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 287          //        #endif
+ 288          //      #endif
+ 289          //      EA = 0;//¹Ø×ÜÖÐ¶Ï£»
+ 290          //      EEP_SEL(0);//Ñ¡ÔñEEP
+ 291          //      SPROG_ADDR_L = 0x00;
+ 292          //      SPROG_ADDR_H = 0x00;
+ 293          //      SPROG_ADDR_H &= ~(0x7C);//Ñ¡ÔñÒªÐ´µÄÒ³
+ 294          //      SPROG_CMD = 0x96;
+ 295          //      _nop_();
+ 296          //      _nop_();
+ 297          //      _nop_();
+ 298          //      _nop_();
+ 299          //      SPROG_ADDR_L = 0x00;
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 6   
+
+ 300          //      SPROG_ADDR_H = 0x00;
+ 301          //      #ifdef IICS_EN
+ 302          //        #if IICS_EN
+ 303          //          IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 304          //        #endif
+ 305          //      #endif
+ 306          //      
+ 307          //      #ifdef TRACEMODE
+ 308          //        #if TRACEMODE
+ 309          //          IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 310          //        #endif
+ 311          //      #endif
+ 312          //      EA = 1;//¿ª×ÜÖÐ¶Ï
+ 313          //    }
+ 314              
+ 315              //-----------------------------------------------------------------//
+ 316              //º¯ÊýÃû³Æ£º void NVR_Erase_Page(uchar nvr)
+ 317              //º¯Êý¹¦ÄÜ£º NVR_Erase_Page²Á³ý,uchar nvr:3/4Ñ¡ÔñÒª²Á³ýµÄNVR:3/4¶ÔÓ¦NVR3/4
+ 318              //ÊäÈë²ÎÊý£º ÎÞ
+ 319              //Êä³ö²ÎÊý£º ÎÞ
+ 320              //·µ »Ø Öµ£º ÎÞ
+ 321              //-----------------------------------------------------------------//
+ 322              void NVR_Erase_Page(uchar nvr)
+ 323              {
+ 324   1            #ifdef IICS_EN
+                      #if IICS_EN
+                        IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+                    #endif
+ 329   1            
+ 330   1            #ifdef TRACEMODE
+ 331   1              #if TRACEMODE
+                        IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+ 334   1            #endif
+ 335   1            EA = 0;//¹Ø×ÜÖÐ¶Ï£»
+ 336   1            EEP_SEL(1);//Ñ¡ÔñNVR
+ 337   1            EEPROM_ERASE_TIMER_SET(9);//EEP_SELECT=0Ê±£¬²Á³öÊ±¼äÑ¡Ôñ(0~9):1ms~10ms(²½½ø1ms)+0.13ms,>9:9.13ms£¬EEP_S
+             -ELECT=1Ê±£¬²Á³öÊ±¼äÑ¡Ôñ(0~9):0.5ms~5ms(²½½ø1ms)+0.0652ms,>9:4.5652ms£¬ÍÆ¼ö5ms
+ 338   1            SPROG_ADDR_L = 0x00;
+ 339   1            if(nvr == 3)
+ 340   1            {
+ 341   2              SPROG_ADDR_H = 0x00;//NVR3
+ 342   2            }
+ 343   1            else
+ 344   1            {
+ 345   2              SPROG_ADDR_H = 0x04;//NVR4
+ 346   2            }
+ 347   1      
+ 348   1            SPROG_CMD = 0x96;
+ 349   1            _nop_();
+ 350   1            _nop_();
+ 351   1            _nop_();
+ 352   1            _nop_();
+ 353   1            SPROG_ADDR_L = 0x00;
+ 354   1            SPROG_ADDR_H = 0x00;
+ 355   1            #ifdef IICS_EN
+                      #if IICS_EN
+                        IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+                    #endif
+ 360   1            
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 7   
+
+ 361   1            #ifdef TRACEMODE
+ 362   1              #if TRACEMODE
+                        IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+ 365   1            #endif
+ 366   1            EA = 1;//¿ª×ÜÖÐ¶Ï
+ 367   1          }
+ 368              
+ 369            //-----------------------------------------------------------------//
+ 370            //º¯ÊýÃû³Æ£º bit NVR_Write_Byte(uchar nvr,uint addr,uchar write_byte)
+ 371            //º¯Êý¹¦ÄÜ£º NVRÐ´Êý¾Ý
+ 372            //ÊäÈë²ÎÊý£º uchar nvr£ºÑ¡Ôñ½«ÒªÐ´ÈëµÄnvrÒ³£»uint addr:µ±Ç°Ò³¶ÔÓ¦µÄµØÖ·(0~511)£»uchar write_byte£º½«ÒªÐ´È
+             -ëµÄÊý¾Ý;uchar write_time:Ð´²Ù×÷Ê±¼äÑ¡Ôñ£º½¨Òé¹Ì¶¨Îª¹Ì¶¨Îª23.5us
+ 373            //Êä³ö²ÎÊý£º ÎÞ
+ 374            //·µ »Ø Öµ£º 0:Ð´³É¹¦£»1£ºÐ´Ê§°Ü£»
+ 375            //-----------------------------------------------------------------//
+ 376            
+ 377              
+ 378              bit NVR_Write_Byte(uchar nvr,uint addr,uchar write_byte)
+ 379              { 
+ 380   1            uint i = 0;
+ 381   1            bit Write_OK = 0;
+ 382   1            #ifdef IICS_EN
+                      #if IICS_EN
+                        IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+                    #endif
+ 387   1            
+ 388   1            #ifdef TRACEMODE
+ 389   1              #if TRACEMODE
+                        IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+ 392   1            #endif
+ 393   1            EA = 0;//¹Ø×ÜÖÐ¶Ï£»
+ 394   1            EEP_SEL(1);//Ñ¡ÔñNVR
+ 395   1            SPROG_ADDR_L = 0x00;
+ 396   1            SPROG_ADDR_H = 0x00;
+ 397   1            if(nvr == 3)
+ 398   1            {
+ 399   2              SPROG_ADDR_H = 0x00;//NVR3
+ 400   2            }
+ 401   1            else
+ 402   1            {
+ 403   2              SPROG_ADDR_H = 0x04;//NVR4
+ 404   2            }
+ 405   1            SPROG_ADDR_L = addr;
+ 406   1            SPROG_ADDR_H |= (addr>>8)&0x03;//Ñ¡ÔñÒªÈëµØÖ·
+ 407   1            SPROG_DATA = write_byte;//×¼±¸Ð´ÈëµÄÊý¾Ý
+ 408   1            SPROG_CMD = 0x69;
+ 409   1            _nop_();
+ 410   1            _nop_();
+ 411   1            _nop_();
+ 412   1            _nop_();
+ 413   1            SPROG_ADDR_L = 0x00;
+ 414   1            SPROG_ADDR_H = 0x00;
+ 415   1            #ifdef IICS_EN
+                      #if IICS_EN
+                        IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+                    #endif
+ 420   1            
+ 421   1            #ifdef TRACEMODE
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 8   
+
+ 422   1              #if TRACEMODE
+                        IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+                      #endif
+ 425   1            #endif
+ 426   1            if(NVR_Read_Byte(nvr,addr)== write_byte)
+ 427   1            {
+ 428   2                Write_OK = 0;
+ 429   2            }
+ 430   1            else
+ 431   1            {
+ 432   2                Write_OK = 1;
+ 433   2            }
+ 434   1            
+ 435   1            EA = 1;//¿ª×ÜÖÐ¶Ï
+ 436   1            return Write_OK;
+ 437   1              
+ 438   1          }
+ 439          
+ 440            //-----------------------------------------------------------------//
+ 441            //º¯ÊýÃû³Æ£º bit Eeprom_Write_Byte(uchar page,uint addr,uchar write_byte)
+ 442            //º¯Êý¹¦ÄÜ£º EepromÐ´Êý¾Ý
+ 443            //ÊäÈë²ÎÊý£º uchar page£ºÑ¡Ôñ½«ÒªÐ´ÈëµÄÒ³£»uint addr:µ±Ç°Ò³¶ÔÓ¦µÄµØÖ·(0~1023)£»uchar write_byte£º½«ÒªÐ´Èë
+             -µÄÊý¾Ý;uchar write_time:Ð´²Ù×÷Ê±¼äÑ¡Ôñ£º½¨Òé¹Ì¶¨Îª23.5us
+ 444            //Êä³ö²ÎÊý£º ÎÞ
+ 445            //·µ »Ø Öµ£º 0:Ð´³É¹¦£»1£ºÐ´Ê§°Ü£»
+ 446            //-----------------------------------------------------------------//
+ 447            
+ 448              
+ 449          //    bit Eeprom_Write_Byte(uchar page,uint addr,uchar write_byte)
+ 450          //    { 
+ 451          //      uint i = 0;
+ 452          //      bit Write_OK = 0;
+ 453          //      #ifdef IICS_EN
+ 454          //        #if IICS_EN
+ 455          //          IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 456          //        #endif
+ 457          //      #endif
+ 458          //      
+ 459          //      #ifdef TRACEMODE
+ 460          //        #if TRACEMODE
+ 461          //          IICCON &= ~0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 462          //        #endif
+ 463          //      #endif
+ 464          //      EA = 0;//¹Ø×ÜÖÐ¶Ï£»
+ 465          //      SPROG_ADDR_L = 0x00;
+ 466          //      SPROG_ADDR_H = 0x00;
+ 467          //      SPROG_ADDR_H &= ~(0x7C);//Ñ¡ÔñÒªÐ´µÄÒ³
+ 468          //      SPROG_ADDR_L = addr;
+ 469          //      SPROG_ADDR_H |= (addr>>8)&0x03;//Ñ¡ÔñÒªÈëµØÖ·
+ 470          //      SPROG_DATA = write_byte;//×¼±¸Ð´ÈëµÄÊý¾Ý
+ 471          //      SPROG_CMD = 0x69;
+ 472          //      _nop_();
+ 473          //      _nop_();
+ 474          //      _nop_();
+ 475          //      _nop_();
+ 476          //      SPROG_ADDR_L = 0x00;
+ 477          //      SPROG_ADDR_H = 0x00;
+ 478          //      #ifdef IICS_EN
+ 479          //        #if IICS_EN
+ 480          //          IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 481          //        #endif
+ 482          //      #endif
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 9   
+
+ 483          //      
+ 484          //      #ifdef TRACEMODE
+ 485          //        #if TRACEMODE
+ 486          //          IICCON |= 0x01;//IIC¹¤×÷Ê¹ÄÜ¹Ø±Õ
+ 487          //        #endif
+ 488          //      #endif
+ 489          //      if(Eeprom_Read_Byte(page,addr)== write_byte)
+ 490          //      {
+ 491          //          Write_OK = 0;
+ 492          //      }
+ 493          //      else
+ 494          //      {
+ 495          //          Write_OK = 1;
+ 496          //      }
+ 497          //      
+ 498          //      EA = 1;//¿ª×ÜÖÐ¶Ï
+ 499          //      return Write_OK;
+ 500          //        
+ 501          //    }
+ 502              
+ 503              //-----------------------------------------------------------------//
+ 504              //º¯ÊýÃû³Æ£º bit Eeprom_Write_NBytes(uchar page,uint addr,uchar *write_data,uint length)
+ 505              //º¯Êý¹¦ÄÜ£º EepromÐ´length BytesÊý¾Ý
+ 506              //ÊäÈë²ÎÊý£º uchar rank£ºÑ¡Ôñ½«ÒªÐ´ÈëµÄÒ³£»uint addr:µ±Ç°Ò³¶ÔÓ¦µÄµØÖ·(0~1023)£»uchar *write_data£º
+ 507              //½«ÒªÐ´ÈëµÄÊý¾Ý;uint length(1~1024):´Óµ±Ç°Ò³µÚaddr×Ö½Ú¿ªÊ¼Ð´Èëlength¸ö×Ö½Ú(length<= (1024-addr))£»
+ 508              //ÊäÈë²ÎÊý£º uchar nvr£ºÑ¡Ôñ½«ÒªÐ´ÈëµÄnvrÒ³£»uint addr:µ±Ç°Ò³¶ÔÓ¦µÄµØÖ·(0~511)£»uchar write_byte£º½«ÒªÐ´
+             -ÈëµÄÊý¾Ý;uchar write_time:Ð´²Ù×÷Ê±¼äÑ¡Ôñ£º½¨Òé¹Ì¶¨Îª¹Ì¶¨Îª23.5us
+ 509              //Êä³ö²ÎÊý£º ÎÞ
+ 510              //·µ »Ø Öµ£º 0:Ð´³É¹¦£»1£ºÐ´Ê§°Ü£»
+ 511              //-----------------------------------------------------------------//
+ 512            
+ 513          //    bit Eeprom_Write_NBytes(uchar page,uint addr,uchar *write_data,uint length)
+ 514          //    { 
+ 515          //      uint i = 0;
+ 516          //      bit Write_OK = 0;
+ 517          //      for(i = 0;i < length;i++)
+ 518          //      {
+ 519          //          if(Eeprom_Write_Byte(page,addr+i,*(write_data+i))!= 0)
+ 520          //          {
+ 521          //              Write_OK = 1;
+ 522          //          }
+ 523          //      }
+ 524          //      return Write_OK;
+ 525          //        
+ 526          //    }
+ 527              
+ 528              //-----------------------------------------------------------------//
+ 529              //º¯ÊýÃû³Æ£º uchar Eeprom_Read_Byte(uchar page,uint Byte_N)
+ 530              //º¯Êý¹¦ÄÜ£º Eeprom¶ÁÊý¾Ý
+ 531              //ÊäÈë²ÎÊý£º uchar page£ºÑ¡Ôñ½«Òª¶ÁÈ¡µÄÒ³£»uint Byte_N£º¶ÁÈ¡Ò³µÄµÚByte_N×Ö½Ú;
+ 532              //Êä³ö²ÎÊý£º ÎÞ
+ 533              //·µ »Ø Öµ£º ·µ»Ø¶ÁÒ³µÄµÚByte_N×Ö½ÚµÄÄÚÈÝ£»
+ 534              //CFG_BOOT_SEL = 0 Ê±£¬ROM_OFFSETH/L = 0x0800£¬ 
+ 535              //CFG_BOOT_SEL = 1 Ê±£¬ROM_OFFSETH/L = 0x1000£¬ 
+ 536              //CFG_BOOT_SEL = 2 Ê±£¬ROM_OFFSETH/L = 0x2000,
+ 537              //CFG_BOOT_SEL = 3 Ê±£¬ROM_OFFSETH/L = 0x0000//ÎÞBOOT Éý¼¶¹¦ÄÜ¡£
+ 538              //Ó¦ÓÃBOOT ¹¦ÄÜÊ±£¬³ÌÐòËùÓÐCODE Çø¶Ô¾ø¶ÔµØÖ·µÄ·ÃÎÊ£¬ÐèÒª¼õÈ¥ROM_OFFSET_H/L µÄÆ«ÒÆµØÖ·
+ 539              //£¨PC - ROM_OFFSET£©,ÔÙ¶ÔCODE Çø¾ø¶ÔµØÖ·½øÐÐ·ÃÎÊ¡£
+ 540              //-----------------------------------------------------------------//
+ 541          //    uchar Eeprom_Read_Byte(uchar page,uint Byte_N)
+ 542          //    { 
+ 543          //      uchar code *P_Rank;
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 10  
+
+ 544          //      P_Rank = 0xFC00 - page*1024; 
+ 545          //      return (*(P_Rank + Byte_N));  
+ 546          //    }
+ 547              
+ 548              //-----------------------------------------------------------------//
+ 549              //º¯ÊýÃû³Æ£º uchar NVR_Read_Byte(uchar nvr,uint Byte_N)
+ 550              //º¯Êý¹¦ÄÜ£º ¶ÁNVRÊý¾Ý
+ 551              //ÊäÈë²ÎÊý£º uchar nvr£º3/4Ñ¡Ôñ½«Òª¶ÁÈ¡µÄÒ³:NVR3/NVR4£»uint Byte_N:0~511£º¶ÁÈ¡NVRÒ³µÄµÚByte_N×Ö½Ú;
+ 552              //Êä³ö²ÎÊý£º ÎÞ
+ 553              //·µ »Ø Öµ£º ·µ»Ø¶ÁNVRÒ³µÄµÚByte_N×Ö½ÚµÄÄÚÈÝ£»
+ 554              //-----------------------------------------------------------------//
+ 555              uchar NVR_Read_Byte(uchar nvr,uint Byte_N)
+ 556              { 
+ 557   1            
+ 558   1            uchar read_tem = 0;
+ 559   1            EA = 0;
+ 560   1            SPROG_CMD = 0x88;
+ 561   1      
+ 562   1            if(nvr == 3)
+ 563   1            {
+ 564   2              SPROG_ADDR_H = (0x4400+Byte_N)>>8;
+ 565   2              SPROG_ADDR_L = (uchar)(0x4400+Byte_N);
+ 566   2            }
+ 567   1            else if(nvr == 4)
+ 568   1            {
+ 569   2              SPROG_ADDR_H = (0x4600+Byte_N)>>8;
+ 570   2              SPROG_ADDR_L = (uchar)(0x4400+Byte_N);
+ 571   2            }
+ 572   1            read_tem = 0xFE;
+ 573   1            SPROG_CMD = 0x00;
+ 574   1            SPROG_ADDR_H = 0x00;
+ 575   1            SPROG_ADDR_L = 0x00;
+ 576   1            EA = 1;
+ 577   1            return read_tem;  
+ 578   1          }
+ 579          /*******************************************************************************************
+ 580          ** º¯ÊýÃû³Æ: ReadFEEPROM
+ 581          ** º¯ÊýÃèÊö: ¶ÔÖ¸¶¨µÄÀàEEPROMÖÐµÄÖ¸¶¨Ò³½øÐÐ±à³Ì
+ 582          ** ÊäÈë²ÎÊý: secno:ÉÈÇøºÅ
+ 583          **           sadr:ÆðÊ¼µØÖ· 
+ 584          **           *ptr:Òª¶ÁÈ¡µÄÊý¾ÝÇøÊ×µØÖ·
+ 585          **           cnt:Ð´ÈëµÄ¸öÊý
+ 586          ** Êä³ö²ÎÊý: ÎÞ
+ 587          *******************************************************************************************/
+ 588          void ReadFEEPROM(uint8 secno, uint16 sadr, uint8* ptr, uint8 cnt)
+ 589          {
+ 590   1        uint8 i; 
+ 591   1        uint8 secnobuf;
+ 592   1        uint adrval; 
+ 593   1      
+ 594   1        if(secno)//1:±¸·ÝÉÈÇø nev4
+ 595   1        {
+ 596   2          secnobuf=4;
+ 597   2        }
+ 598   1        else//0:Ö÷ÉÈÇø nev3
+ 599   1        {
+ 600   2          secnobuf=3;
+ 601   2        }
+ 602   1        for(i=0;i<cnt;i++)
+ 603   1        {
+ 604   2          adrval=sadr+i;     
+ 605   2          *(ptr+i)= NVR_Read_Byte(secnobuf,adrval);
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 11  
+
+ 606   2        } 
+ 607   1      }
+ 608          /*******************************************************************************************
+ 609          ** º¯ÊýÃû³Æ: ProgramFEEPROM
+ 610          ** º¯ÊýÃèÊö: ¶ÔÖ¸¶¨µÄÀàEEPROMÖÐµÄÖ¸¶¨Ò³½øÐÐ±à³Ì
+ 611          ** ÊäÈë²ÎÊý: secno:ÉÈÇøºÅ
+ 612          **           sadr:ÆðÊ¼µØÖ· 
+ 613          **           *ptr:ÒªÐ´ÈëµÄÊý¾ÝÇøÊ×µØÖ·
+ 614          **           cnt:Ð´ÈëµÄ¸öÊý
+ 615          ** Êä³ö²ÎÊý: ÎÞ
+ 616          *******************************************************************************************/
+ 617          void ProgramFEEPROM(uint8 secno, uint16 sadr, uint8* ptr, uint8 cnt)
+ 618          {
+ 619   1        uint8   i;
+ 620   1        uint adrval; 
+ 621   1      
+ 622   1        for(i=0;i<cnt;i++)
+ 623   1        {
+ 624   2          adrval=sadr+i;     
+ 625   2          NVR_Write_Byte(secno,adrval,*(ptr+i));
+ 626   2        }       
+ 627   1      }
+ 628          
+ 629          
+ 630          void ReadEepromPro()//·ÅÈëmainÖÐ½øÐÐ¶ÁÈ¡µÄº¯Êý
+ 631          {
+ 632   1        uint8 i,j;  
+ 633   1        uint8 xdata EepromPageBack=0;
+ 634   1        uint16  xdata EepromAdrBack=LAST_DATA_HEAD; 
+ 635   1        
+ 636   1        while(ReadEepromf)          //¶ÁEEPROM±êÖ¾
+ 637   1        {
+ 638   2          ReadFEEPROM(EepromPageBack,EepromAdrBack,EpDatBuf,DATA_LENGTH2); //¶ÁÈ¡35¸öÊý¾Ý
+ 639   2          _nop_();
+ 640   2          _nop_();
+ 641   2          _nop_();
+ 642   2          _nop_();
+ 643   2          
+ 644   2          
+ 645   2          for(i=0,j=0;i<DATA_LENGTH1;i++)
+ 646   2          {
+ 647   3            j = j + EpDatBuf[i];
+ 648   3          }
+ 649   2          j = j + 0xaa;
+ 650   2          
+ 651   2          
+ 652   2          if(EpDatBuf[DATA_LENGTH1]== j)            //Ð£Ñé 
+ 653   2          {
+ 654   3      //**********************************************************************
+ 655   3      ReadOut();
+ 656   3      //**********************************************************************          
+ 657   3            ReadEepromf = 0;          //¶ÁÈ¡Íê±Ï 
+ 658   3            NVR_Erase_Page(4);              //Ö÷ÉÈÇø¶Áµ½Êý¾Ý£¬²Á³ý±¸·ÝÉÈÇø
+ 659   3            _nop_();
+ 660   3            _nop_();
+ 661   3            ProgramFEEPROM(4,EepromAdrBack,EpDatBuf,DATA_LENGTH2);  //Í¬µØÖ·Î»Ð´ÈëÊý¾Ý
+ 662   3            
+ 663   3            _nop_();
+ 664   3            _nop_();
+ 665   3            //     WriteICf=1;    //Ôö¼ÓÐ´eeprom    
+ 666   3            //     EepromErasef=1;//²Á³ý
+ 667   3          }
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 12  
+
+ 668   2          else
+ 669   2          {
+ 670   3            _nop_();
+ 671   3            ReadFEEPROM(EepromPageBack+1,EepromAdrBack,EpDatBuf,DATA_LENGTH2);//¶ÁÈ¡Êý¾Ý
+ 672   3            _nop_();
+ 673   3            _nop_();
+ 674   3            _nop_();
+ 675   3            _nop_();
+ 676   3            for(i=0,j=0;i<DATA_LENGTH1;i++)
+ 677   3            {
+ 678   4              j = j + EpDatBuf[i];
+ 679   4            }
+ 680   3            j = j + 0xaa;
+ 681   3            if(EpDatBuf[DATA_LENGTH1]== j)      //Ð£Ñé
+ 682   3            {
+ 683   4      //**********************************************************************  
+ 684   4      ReadOut();
+ 685   4      //**********************************************************************      
+ 686   4              ReadEepromf = 0;          //¶ÁÈ¡Íê±Ï 
+ 687   4      //        WriteICf=1;//Ôö¼ÓÐ´eeprom
+ 688   4      //        EepromErasef=1;//²Á³ý
+ 689   4            }
+ 690   3            else                  //Êý¾ÝÇåÁã
+ 691   3            {
+ 692   4              if(EepromAdrBack < DATA_LENGTH2)    //ÒÑ¾­ÊÇµÚ1×éÊý¾Ý£¬Ôò·­Ò³
+ 693   4              {
+ 694   5                //ÎÞÊý¾Ý£¬Ôò¸³³õÖµ
+ 695   5      //**********************************************************************
+ 696   5      ReadInit();
+ 697   5      //**********************************************************************
+ 698   5                
+ 699   5                ReadEepromf = 0;          //¶ÁÈ¡Íê±Ï 
+ 700   5      //          WriteICf=1;//Ôö¼ÓÐ´eeprom
+ 701   5      //          EepromErasef=1;//²Á³ý
+ 702   5              }
+ 703   4              else
+ 704   4              {
+ 705   5                EepromAdrBack = EepromAdrBack - DATA_LENGTH2;
+ 706   5              }   
+ 707   4            } 
+ 708   3          }
+ 709   2        }
+ 710   1      }
+ 711          
+ 712          //-------------------Ð´Eeprom-----------------------------
+ 713          void WriteEepromPro()
+ 714          { 
+ 715   1        uint8 i,j;
+ 716   1        static uint16 xdata   EeprombAdr=0;
+ 717   1        static uint16 xdata   EepromAdr=0;   
+ 718   1        if(WriteICf)
+ 719   1        {
+ 720   2          WriteICf = 0;
+ 721   2      //**********************************************************************
+ 722   2      WriteIn();
+ 723   2      //**********************************************************************
+ 724   2          
+ 725   2          for(i=0,j=0;i<DATA_LENGTH1;i++)               //Ð£ÑéºÍ
+ 726   2          {
+ 727   3            j = j + EpDatBuf[i];
+ 728   3          }
+ 729   2          EpDatBuf[DATA_LENGTH1] = j + 0xaa; 
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 13  
+
+ 730   2          _nop_();
+ 731   2          _nop_();    
+ 732   2          if(EepromErasef)                  //ÊÇ·ñ²Á³ýÇ°ÃæÒ³£¿
+ 733   2          {                            
+ 734   3            EepromErasef = 0;
+ 735   3            EepromErasebf = 1;         //²Á³ý±¸·Ýeeprom
+ 736   3            NVR_Erase_Page(3);  
+ 737   3          } 
+ 738   2          _nop_();
+ 739   2          _nop_();
+ 740   2          _nop_();  
+ 741   2          ProgramFEEPROM(3,EepromAdr,EpDatBuf,DATA_LENGTH2);  //´Ó0x00Ð´Èë31¸öÊý¾Ý
+ 742   2          _nop_();
+ 743   2          EeprombAdr = EepromAdr;
+ 744   2          _nop_();
+ 745   2          _nop_();
+ 746   2          _nop_();
+ 747   2          if(EepromAdr==0x00)               //µÚÒ»×é
+ 748   2          {
+ 749   3            EepromErasebf = 0;         //µÚÒ»×éÐ´ÍêºóÖ±½Ó²Á³ý±¸·Ýeeprom  
+ 750   3            NVR_Erase_Page(4);          
+ 751   3          }
+ 752   2          if(EepromAdr >= LAST_DATA_HEAD)               //Ð´µ½×îºóÒ»×éÁË
+ 753   2          {
+ 754   3            EepromErasef = 1;               //Æô¶¯²Á³ýÒ³±êÖ¾
+ 755   3            EepromAdr = 0;
+ 756   3            DFil3Cnt=5999;                  //×îºóÒ»×éÐ´ÍêºóÖ±½ÓÐ´±¸·Ý
+ 757   3          }
+ 758   2          else
+ 759   2          {
+ 760   3            EepromAdr = EepromAdr + DATA_LENGTH2;         //µØÖ·ÇÐ»»µ½ÏÂÒ»×éÐ´µÄ³õÊ¼µØÖ·
+ 761   3          }    
+ 762   2          _nop_();
+ 763   2          _nop_();
+ 764   2          _nop_();  
+ 765   2        } 
+ 766   1        else
+ 767   1        {
+ 768   2          if(WriteIC1minf) //Ð»±¸·Ý
+ 769   2          {
+ 770   3            WriteIC1minf = 0;
+ 771   3            _nop_();
+ 772   3            _nop_();
+ 773   3            if(EepromErasebf)               //ÊÇ·ñÐèÒª²Á³ýÉÈÇø?
+ 774   3            {
+ 775   4              EepromErasebf = 0;
+ 776   4              NVR_Erase_Page(4);    //²Á±¸·Ý
+ 777   4            }  
+ 778   3            _nop_();
+ 779   3            _nop_();
+ 780   3            ProgramFEEPROM(4,EeprombAdr,EpDatBuf,DATA_LENGTH2); //Ð´Èë10¸öÊý¾Ý
+ 781   3            _nop_();
+ 782   3            _nop_();
+ 783   3            _nop_(); 
+ 784   3          }
+ 785   2        }
+ 786   1      }
+ 787          
+ 788          
+ 789          void WriteEepPro()
+ 790          {
+ 791   1        if(DFil3Cnt<6000)//      
+C51 COMPILER V9.52.0.0   BF7613BMXX_XXXX_API_EEP                                           11/10/2025 10:34:24 PAGE 14  
+
+ 792   1        {
+ 793   2          DFil3Cnt++;
+ 794   2          if(DFil3Cnt==6000)
+ 795   2          {
+ 796   3            WriteIC1minf=1;
+ 797   3          }
+ 798   2        }
+ 799   1        if(WriteICfBuf&&!WriteIC1minf)
+ 800   1        {
+ 801   2          WriteICfBuf=0;
+ 802   2          WriteICf=1;
+ 803   2        }
+ 804   1        if(WriteICf)          //Ð´Íêeepromºó¸ôÒ»·ÖÔÙÐ´Ò»´Î±¸·Ý
+ 805   1        {            
+ 806   2          DFil3Cnt=0;
+ 807   2        }
+ 808   1        WriteEepromPro();
+ 809   1      }
+ 810          #endif
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   2795    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =    151      29
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      7       1
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

@@ -1,0 +1,2858 @@
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 1   
+
+
+C51 COMPILER V9.52.0.0, COMPILATION OF MODULE PROJECT
+OBJECT MODULE PLACED IN .\Output\Project.obj
+COMPILER INVOKED BY: C:\Keil_v4\C51\BIN\C51.EXE User\Project.c LARGE OMF2 BROWSE INCDIR(.\Inc;.\User) DEBUG PRINT(.\List
+                    -\Project.lst) TABS(2) OBJECT(.\Output\Project.obj)
+
+line level    source
+
+   1          #include "Config.h"
+   2          #include "oled.h"
+   3          #include  "project.h"
+   4          #include "iic.h"
+   5          #include "gui.h"
+   6          #include "string.h"
+   7          uchar system_state=SYSTEM_STANDBY;
+   8          uchar hot_temp_state,cold_temp_state;
+   9          uchar hot_temp_low;
+  10          uchar cold_temp_high;
+  11          uchar water_low_flag ; // 水位不足标志
+  12          extern unsigned int clean_counter;  // 清洗模式计数器
+  13          extern uchar clean_step;
+  14          // 全局变量
+  15          uchar setting_sub_state = 0;
+  16          uchar setting_sub_index = 2;
+  17          uchar setting_index = 0;
+  18          bit IsTouch = 0;
+  19          uchar UART0_Send_Data = 0xAA;
+  20          uchar send_data[128];
+  21          void UART0_printf(const uchar *str);
+  22          extern uchar i=0;
+  23          uchar keys_data=0;
+  24          uchar keys_data1=0;
+  25          uchar keys_data_last=0;
+  26          uchar xdata Key_Event = KEY_EVENT_NONE; // 按键事件
+  27          uchar xdata Current_Key = 0; // 当前处理的按键
+  28          uchar LED_flag=0;
+  29          uchar change=0;
+  30          bit clean_display_updated = 0;  // 清洗界面显示更新标志
+  31          unsigned int ui_timer_counter = 0;  // 界面切换计时器
+  32          bit ui_show_result = 0;            // 显示结果标志
+  33          bit ui_result_correct = 0;         // 结果是否正确
+  34          unsigned int ui_result_timer = 0;   // 结果显示计时
+  35          unsigned int count=0;
+  36          unsigned char KEY_NUM=0;
+  37          unsigned int  code NUM1[11]={num0,num1,num2,num3,num4,num5,num6,num7,num8,num9,num100};       //num100+???
+             -???
+  38          unsigned int  code NUM2[12]={num10,num11,num12,num13,num14,num15,num16,num17,num18,num19,num101,num103};
+  39          unsigned int  code NUM3[12]={num20,num21,num22,num23,num24,num25,num26,num27,num28,num29,num102,num104};
+  40          uchar Clean_order=0;
+  41          uchar channel_number=0;
+  42          uchar  code channel[10]={11,12,21,22,31,32,41,42};
+  43          uchar KEY_NUM_flag=0;
+  44          uchar SET_end=0;
+  45          uchar led2_flag=1;
+  46          uchar clean_flag=0;
+  47          uchar stop=0;
+  48          uint number_data[11]={0};//通道状态
+  49          uchar last=0;
+  50          uchar LED_wait=0;
+  51          uint TT=0;
+  52          uchar cup_allowed=0x00;
+  53          uchar cup_allowed1=0x00;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 2   
+
+  54          uchar send_once=0;
+  55          uchar led_flash=0;
+  56          uchar led1_flash=0;
+  57          uchar led2_flash=0;
+  58          uchar led3_flash=0;
+  59          uchar led4_flash=0;
+  60          uchar led5_flash=0;
+  61          uchar led6_flash=0;
+  62          uchar led7_flash=0;
+  63          uchar led8_flash=0;
+  64          uchar led9_flash=0;
+  65          uchar led10_flash=0;
+  66          uchar run_flag=0;
+  67          
+  68          
+  69          
+  70          #define LONG_PRESS_INTERVAL 10  // 长按触发间隔（10*10ms=100ms）
+  71          // 按键状态定义
+  72          #define KEY_STATE_IDLE       0
+  73          #define KEY_STATE_PRESSED    1
+  74          #define KEY_STATE_LONG       2
+  75          #define KEY_STATE_SHORT      3
+  76          // 防抖阈值
+  77          #define DEBOUNCE_THRESHOLD   5
+  78          
+  79          // 长按时间阈值（单位：ms，假设每10ms调用一次KeyInfCollect）
+  80          #define LONG_PRESS_TIME      100  // 100*10ms = 1000ms
+  81          // 全局变量
+  82          uchar xdata Key_Data = 0;  // 当前按键值
+  83          
+  84          // 按键处理结构体
+  85          typedef struct {
+  86              uchar state;        // 当前状态
+  87              uchar keyValue;     // 按键值
+  88              uint pressTime;   // 按下时间
+  89              uint longPressTime; // 长按时间阈值
+  90              uchar lastState;
+  91          } KeyHandler;
+  92          KeyHandler xdata keyHandler = {KEY_STATE_IDLE, 0, 0, LONG_PRESS_TIME,0};
+  93          uchar temp_hot,temp_cold,temp_cold1;
+  94          uint heat_temp_upper = 90;
+  95          uint heat_temp_lower = 80;
+  96          uint cold_temp_upper = 5;
+  97          uint cold_temp_lower = 1;
+  98          uint cold1_temp_upper = 8;
+  99          uint cold1_temp_lower = 2;
+ 100          xdata uint powder_time[8] = {50,50,50,50,50,50,50,50};
+ 101          xdata uint water_time[8] = {70,70,70,70,70,70,70,70};
+ 102          xdata uint price[8] = {20,20,20,20,20,20,20,20};
+ 103          xdata uint max_cups[8] = {30,30,30,30,30,30,30,30};
+ 104          xdata uchar sold_cups[8] = {0,0,0,0,0,0,0,0};
+ 105           uchar last_page_state = 0xFF;  // 新增：记录上次页面状态
+ 106          unsigned long password_timeout_counter;
+ 107          uint last_sold_cups[8] = {30, 30, 30, 30, 30, 30, 30, 30};
+ 108          uchar password_displayed = 0;
+ 109          // 机器设置开关状态 (0-关, 1-开)
+ 110          uchar machine_settings[22] = {
+ 111              0,  // 密码功能 - 默认开
+ 112              1,  // 控杯 - 默认开
+ 113              1,  // 自动清洗 - 默认关
+ 114              1,  // 压缩机 - 默认开
+ 115              1,  // 水泵 - 默认开
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 3   
+
+ 116              1,  // 灯箱 - 默认开
+ 117              1,  // 风扇1 - 默认开
+ 118              1,  // 风扇2 - 默认开
+ 119              1,  // 风扇3 - 默认开
+ 120              1,  // 风扇4 - 默认开
+ 121              0,  // 锁粉1 - 默认关
+ 122              0,  // 锁粉2 - 默认关
+ 123              0,  // 锁粉3 - 默认关
+ 124              0,  // 锁粉4 - 默认关
+ 125              0,  // 延迟1 - 默认关
+ 126              0,  // 延迟2 - 默认关
+ 127              0,  // 延迟3 - 默认关
+ 128              0,  // 延迟4 - 默认关
+ 129              1,  // 断续出粉1 - 默认关
+ 130              1,  // 断续出粉2 - 默认关
+ 131              1,  // 断续出粉3 - 默认关
+ 132              1   // 断续出粉4 - 默认关
+ 133          };
+ 134          // 添加全局变量
+ 135          bit display_updated = 1;
+ 136          uchar last_heat_temp = 0, last_cold_temp = 0, last_cold1_temp = 0;
+ 137          uchar last_water_low_flag=0;
+ 138          uchar last_hot_temp_low=0;
+ 139          uchar last_cold_temp_high=0;
+ 140          uchar last_hot_temp_state=0;
+ 141          uchar last_cold_temp_state=0;
+ 142          // 在Project.c中添加全局变量
+ 143          bit long_press_active = 0;
+ 144          uchar long_press_key = 0;
+ 145          uint long_press_counter = 0;
+ 146          // 添加全局变量
+ 147          bit setting_display_updated = 0;
+ 148          
+ 149          uchar last_setting_sub_index = 0xFF;
+ 150          uint last_setting_value = 0xFFFF;
+ 151          // 添加全局变量，跟踪是否从设置模式退出
+ 152          static bit setting_mode_exited = 0;
+ 153          static bit need_full_redraw = 1;
+ 154          static uchar page_display_start[6] = {0, 0, 0, 0, 0, 0}; // 每个页面显示起始位置
+ 155          uchar password_locked;
+ 156          // 密码相关变量
+ 157          uchar password_input[PASSWORD_LENGTH] = {0};
+ 158          uchar password_index = 0;
+ 159          uchar password_state = PASSWORD_INPUT;
+ 160          bit password_correct = 0;
+ 161          uchar preset_password[PASSWORD_LENGTH] = {2, 1, 3}; // 默认密码 111
+ 162          // 局部刷新相关变量
+ 163          static bit setting_static_drawn = 0;  // 静态内容是否已绘制
+ 164          static uchar last_setting_sub_state = 0xFF;  // 记录上次设置状态
+ 165          static uchar last_arrow_position = 0xFF;  // 记录上次箭头位置
+ 166          static uchar last_display_values[32] = {0};  // 记录上次显示的数值
+ 167          uchar last_cup_made_flag[8] = {0,0,0,0,0,0,0,0}; // 0=未制作最后一杯，1=已制作最后一杯
+ 168          // 新增：延时设置变量（4个通道，每个通道3个设置，单位：秒）
+ 169          uint delay_powder_time[4] = {50, 50, 50, 50};    // 延时出粉时间，默认5秒
+ 170          uint delay_idle_time[4] = {100, 100, 100, 100};   // 延时空闲时间，默认10秒
+ 171          uint delay_water_time[4] = {30, 30, 30, 30};     // 延时出水时间，默认3秒
+ 172          bit unlocked=0;
+ 173          bit password_input_mode=0;
+ 174          unsigned long password_timeout_timer = 0;  // 密码输入超时计时器
+ 175          unsigned long unlock_timer = 0;  // 解锁后无操作计时器
+ 176          // 混合配方参数初始化
+ 177          // [通道号][配方号][0=主成分时间, 1=辅料时间]
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 4   
+
+ 178          uint mix_recipe_time[5][3][2] = {
+ 179              // 通道1（气泡水）：2个配方
+ 180              {
+ 181                  {50, 30},   // 1混1：水50，气泡30
+ 182                  {60, 40}    // 1混2：水60，气泡40
+ 183              },
+ 184              // 通道2（果汁1）：2个配方
+ 185              {
+ 186                  {50, 20},   // 2混1：果汁50，水20
+ 187                  {60, 30}    // 2混2：果汁60，水30
+ 188              },
+ 189              // 通道3（果汁2）：2个配方
+ 190              {
+ 191                  {50, 20},   // 3混1：果汁50，水20
+ 192                  {60, 30}    // 3混2：果汁60，水30
+ 193              },
+ 194              // 通道4（果汁3）：2个配方
+ 195              {
+ 196                  {50, 20},   // 4混1：果汁50，水20
+ 197                  {60, 30}    // 4混2：果汁60，水30
+ 198              },
+ 199              // 通道5（果汁4）：3个配方
+ 200              {
+ 201                  {50, 20},   // 5混1：果汁50，水20
+ 202                  {60, 30},   // 5混2：果汁60，水30
+ 203                  {70, 40}    // 5混3：果汁70，水40
+ 204              }
+ 205          };
+ 206          /****************************************************************/
+ 207          //函数名：void Project(void)
+ 208          //功  能：项目项目功能函数
+ 209          //参  数：无
+ 210          //返回值：无
+ 211          /****************************************************************/
+ 212          void Project(void)//????
+ 213          {
+ 214   1          KEY_SCAN();
+ 215   1          KeyProcessHandler();
+ 216   1          sys_chose();
+ 217   1          Send_massage();
+ 218   1      
+ 219   1      } 
+ 220          void Send_massage(void)
+ 221          {
+ 222   1        
+ 223   1        if(IsTouch==1)       
+ 224   1        {
+ 225   2      //    cup_allowed=0;
+ 226   2      //    cup_allowed1=0;
+ 227   2      //    if(machine_settings[1]==0)
+ 228   2      //    {
+ 229   2      //      if(powder_time[1]!=0||water_time[1]!=0)cup_allowed |= 0x01;
+ 230   2      //      if(powder_time[3]!=0||water_time[3]!=0)cup_allowed |= 0x02;
+ 231   2      //      if(powder_time[5]!=0||water_time[5]!=0)cup_allowed |= 0x04;
+ 232   2      //      if(powder_time[7]!=0||water_time[7]!=0)cup_allowed |= 0x08;
+ 233   2      //    }else{
+ 234   2      //    if ((sold_cups[1] > 0||(last_cup_made_flag[1]==1&&sold_cups[1]==0))&&(powder_time[1]!=0||water_time[1]
+             -!=0)) cup_allowed |= 0x01;  // 冷一
+ 235   2      //    if ((sold_cups[3] > 0||(last_cup_made_flag[3]==1&&sold_cups[3]==0))&&(powder_time[3]!=0||water_time[
+             -3]!=0)) cup_allowed |= 0x02;  // 冷二
+ 236   2      //    if ((sold_cups[5] > 0||(last_cup_made_flag[5]==1&&sold_cups[5]==0))&&(powder_time[5]!=0||water_time[
+             -5]!=0)) cup_allowed |= 0x04;  // 冷三
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 5   
+
+ 237   2      //    if ((sold_cups[7] > 0||(last_cup_made_flag[7]==1&&sold_cups[7]==0))&&(powder_time[7]!=0||water_time[
+             -7]!=0)) cup_allowed |= 0x08;  // 冷四
+ 238   2      //    }
+ 239   2      //    if(machine_settings[1]==0)
+ 240   2      //    {
+ 241   2      //      if(powder_time[0]!=0||water_time[0]!=0)cup_allowed1 |= 0x01;
+ 242   2      //      if(powder_time[2]!=0||water_time[2]!=0)cup_allowed1 |= 0x02;
+ 243   2      //      if(powder_time[4]!=0||water_time[4]!=0)cup_allowed1 |= 0x04;
+ 244   2      //      if(powder_time[6]!=0||water_time[6]!=0)cup_allowed1 |= 0x08;
+ 245   2      //    }else{
+ 246   2      //    if ((sold_cups[0] > 0||(last_cup_made_flag[0]==1&&sold_cups[0]==0))&&(powder_time[0]!=0||water_time[0]
+             -!=0)) cup_allowed1 |= 0x01;  // 冷一
+ 247   2      //    if ((sold_cups[2] > 0||(last_cup_made_flag[2]==1&&sold_cups[2]==0))&&(powder_time[2]!=0||water_time[
+             -2]!=0)) cup_allowed1 |= 0x02;  // 冷二
+ 248   2      //    if ((sold_cups[4] > 0||(last_cup_made_flag[5]==1&&sold_cups[4]==0))&&(powder_time[4]!=0||water_time[
+             -4]!=0)) cup_allowed1 |= 0x04;  // 冷三
+ 249   2      //    if ((sold_cups[6] > 0||(last_cup_made_flag[6]==1&&sold_cups[6]==0))&&(powder_time[6]!=0||water_time[
+             -6]!=0)) cup_allowed1 |= 0x08;  // 冷四
+ 250   2      //    }
+ 251   2          send_data[0]=0xBB;//从机地址
+ 252   2          send_data[1]=0xA0;//状态位
+ 253   2          send_data[2]=0;
+ 254   2          send_data[3]=0;
+ 255   2          send_data[4]=0;
+ 256   2          send_data[5]=0;
+ 257   2          send_data[6]=0;
+ 258   2          send_data[7]=0;
+ 259   2          send_data[8]=0;
+ 260   2          send_data[9]=0;
+ 261   2          send_data[10]=keys_data;
+ 262   2          send_data[11]=keys_data1;//控杯是否允许制作
+ 263   2          send_data[12]=0;
+ 264   2          send_data[13]=0xFF;
+ 265   2          if(send_once==0)
+ 266   2          {
+ 267   3            for(i=0;i<14;i++)
+ 268   3            { 
+ 269   4              UART0_Send_Byte(send_data[i]);
+ 270   4            }
+ 271   3          }
+ 272   2          send_once=1;
+ 273   2        }
+ 274   1        if(SET_end==1)
+ 275   1        {
+ 276   2          send_data[0]=0xBB;//从机地址
+ 277   2          send_data[1]=0xB0;//状态位
+ 278   2          send_data[2]=heat_temp_upper;
+ 279   2          send_data[3]=heat_temp_lower;
+ 280   2          send_data[4]=cold_temp_upper;
+ 281   2          send_data[5]=cold_temp_lower;
+ 282   2          send_data[6]=cold1_temp_upper;
+ 283   2          send_data[7]=cold1_temp_lower;
+ 284   2          send_data[8]=powder_time[0];
+ 285   2          send_data[9]=powder_time[1];
+ 286   2          send_data[10]=powder_time[2];
+ 287   2          send_data[11]=powder_time[3];
+ 288   2          send_data[12]=powder_time[4];
+ 289   2          send_data[13]=powder_time[5];
+ 290   2          send_data[14]=powder_time[6];
+ 291   2          send_data[15]=powder_time[7];
+ 292   2          send_data[16]=water_time[0];
+ 293   2          send_data[17]=water_time[1];
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 6   
+
+ 294   2          send_data[18]=water_time[2];
+ 295   2          send_data[19]=water_time[3];
+ 296   2          send_data[20]=water_time[4];
+ 297   2          send_data[21]=water_time[5];
+ 298   2          send_data[22]=water_time[6];
+ 299   2          send_data[23]=water_time[7];
+ 300   2          send_data[24]=machine_settings[0];
+ 301   2          send_data[25]=machine_settings[1];
+ 302   2          send_data[26]=machine_settings[2];//自动清洗设置
+ 303   2          send_data[27]=machine_settings[3];
+ 304   2          send_data[28]=machine_settings[4];//清洗设置
+ 305   2          send_data[29]=machine_settings[5];//风扇1设置
+ 306   2          send_data[30]=machine_settings[6];//风扇2设置
+ 307   2          send_data[31]=machine_settings[7];//风扇3设置
+ 308   2          send_data[32]=machine_settings[8];//风扇4设置
+ 309   2          send_data[33]=machine_settings[9];//延迟1设置
+ 310   2          send_data[34]=machine_settings[10];//延迟2设置
+ 311   2          send_data[35]=machine_settings[11];//延迟3设置
+ 312   2          send_data[36]=machine_settings[12];//延迟4设置
+ 313   2          send_data[37]=machine_settings[13];//锁粉1设置
+ 314   2          send_data[38]=machine_settings[14];//锁粉2设置
+ 315   2          send_data[39]=machine_settings[15];//锁粉3设置
+ 316   2          send_data[40]=machine_settings[16];//锁粉4设置
+ 317   2          send_data[41]=machine_settings[17];//设置
+ 318   2          send_data[42]=machine_settings[18];//
+ 319   2          send_data[43]=machine_settings[19];//
+ 320   2          send_data[44]=machine_settings[20];//
+ 321   2          send_data[45]=machine_settings[21];//
+ 322   2          send_data[46]=mix_recipe_time[0][0][0];
+ 323   2          send_data[47]=mix_recipe_time[0][0][1];
+ 324   2          send_data[48]=mix_recipe_time[0][1][0];
+ 325   2          send_data[49]=mix_recipe_time[0][1][1];
+ 326   2          send_data[50]=mix_recipe_time[1][0][0];
+ 327   2          send_data[51]=mix_recipe_time[1][0][1];
+ 328   2          send_data[52]=mix_recipe_time[1][1][0];
+ 329   2          send_data[53]=mix_recipe_time[1][1][1];
+ 330   2          send_data[54]=mix_recipe_time[2][0][0];
+ 331   2          send_data[55]=mix_recipe_time[2][0][1];
+ 332   2          send_data[56]=mix_recipe_time[2][1][0];
+ 333   2          send_data[57]=mix_recipe_time[2][1][1];
+ 334   2          send_data[58]=mix_recipe_time[3][0][0];
+ 335   2          send_data[59]=mix_recipe_time[3][0][1];
+ 336   2          send_data[60]=mix_recipe_time[3][1][0];
+ 337   2          send_data[61]=mix_recipe_time[3][1][1];
+ 338   2          send_data[62]=mix_recipe_time[4][0][0];
+ 339   2          send_data[63]=mix_recipe_time[4][0][1];
+ 340   2          send_data[64]=mix_recipe_time[4][1][0];
+ 341   2          send_data[65]=mix_recipe_time[4][1][1];
+ 342   2          send_data[66]=mix_recipe_time[4][2][0];
+ 343   2          send_data[67]=mix_recipe_time[4][2][1];
+ 344   2          send_data[68]=0xFF;
+ 345   2          for(i=0;i<69;i++)
+ 346   2            { 
+ 347   3              UART0_Send_Byte(send_data[i]);
+ 348   3            }
+ 349   2            SET_end=0;
+ 350   2          system_state = SYSTEM_STANDBY;
+ 351   2        
+ 352   2        }
+ 353   1        if(Clean_order==1)
+ 354   1        {
+ 355   2          send_data[0]=0xBB;//从机地址
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 7   
+
+ 356   2          send_data[1]=0xB1;//状态位
+ 357   2          send_data[2]=0x00;
+ 358   2          send_data[3]=0x01;
+ 359   2          send_data[4]=0xFF;
+ 360   2          for(i=0;i<5;i++)
+ 361   2            { 
+ 362   3              UART0_Send_Byte(send_data[i]);
+ 363   3            }
+ 364   2          Clean_order=0;
+ 365   2        }
+ 366   1            //接收处理
+ 367   1        if(Rec_flag==1)       //检测主机是否有命令下达
+ 368   1        {
+ 369   2         if(Rec_data[0] == 0xBB) {
+ 370   3          if(Rec_data[1]==0xA0)//按键灯的状态
+ 371   3          {
+ 372   4          if(Rec_data[2]>0||Rec_data[3]>0)   led_flash=1; else  led_flash=0;
+ 373   4          if(Rec_data[2]&0x01) led1_flash=1;  else  led1_flash=0;
+ 374   4          if(Rec_data[2]&0x02) led2_flash=1;  else  led2_flash=0;
+ 375   4          if(Rec_data[2]&0x04) led3_flash=1;  else  led3_flash=0;
+ 376   4          if(Rec_data[2]&0x08) led4_flash=1;  else  led4_flash=0;
+ 377   4          if(Rec_data[2]&0x10) led5_flash=1;  else  led5_flash=0;
+ 378   4          if(Rec_data[2]&0x20) led6_flash=1;  else  led6_flash=0;
+ 379   4          if(Rec_data[2]&0x40) led7_flash=1;  else  led7_flash=0;
+ 380   4          if(Rec_data[2]&0x80) led8_flash=1;  else  led8_flash=0;
+ 381   4          LED_wait=Rec_data[3];
+ 382   4          }
+ 383   3          if(led_flash==0)
+ 384   3          {
+ 385   4          //温度的读取
+ 386   4          if(Rec_data[1]==0xB0)
+ 387   4          {
+ 388   5            temp_hot=Rec_data[2];
+ 389   5            temp_cold=Rec_data[3];
+ 390   5            temp_cold1=Rec_data[4];
+ 391   5            hot_temp_state=Rec_data[5];
+ 392   5            cold_temp_state=Rec_data[6];
+ 393   5            water_low_flag=Rec_data[7];
+ 394   5            hot_temp_low=Rec_data[8];
+ 395   5            cold_temp_high=Rec_data[9];
+ 396   5          }
+ 397   4        }
+ 398   3          if(Rec_data[1]==0xC0)
+ 399   3          {
+ 400   4            heat_temp_upper=Rec_data[2];
+ 401   4            heat_temp_lower=Rec_data[3];
+ 402   4            cold_temp_upper=Rec_data[4];
+ 403   4            cold_temp_lower=Rec_data[5];
+ 404   4            cold1_temp_upper=Rec_data[6];
+ 405   4            cold1_temp_lower=Rec_data[7];
+ 406   4            powder_time[0]=Rec_data[8];
+ 407   4            powder_time[1]=Rec_data[9];
+ 408   4            powder_time[2]=Rec_data[10];
+ 409   4            powder_time[3]=Rec_data[11];
+ 410   4            powder_time[4]=Rec_data[12];
+ 411   4            powder_time[5]=Rec_data[13];
+ 412   4            powder_time[6]=Rec_data[14];
+ 413   4            powder_time[7]=Rec_data[15];
+ 414   4            water_time[0]=Rec_data[16];
+ 415   4            water_time[1]=Rec_data[17];
+ 416   4            water_time[2]=Rec_data[18];
+ 417   4            water_time[3]=Rec_data[19];
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 8   
+
+ 418   4            water_time[4]=Rec_data[20];
+ 419   4            water_time[5]=Rec_data[21];
+ 420   4            water_time[6]=Rec_data[22];
+ 421   4            water_time[7]=Rec_data[23];
+ 422   4            machine_settings[0]=Rec_data[24];
+ 423   4            machine_settings[1]=Rec_data[25];
+ 424   4            machine_settings[2]=Rec_data[26];
+ 425   4            machine_settings[3]=Rec_data[27];
+ 426   4            machine_settings[4]=Rec_data[28];
+ 427   4            machine_settings[5]=Rec_data[29];
+ 428   4            machine_settings[6]=Rec_data[30];
+ 429   4            machine_settings[7]=Rec_data[31];
+ 430   4            machine_settings[8]=Rec_data[32];
+ 431   4            machine_settings[9]=Rec_data[33];
+ 432   4            machine_settings[10]=Rec_data[34];
+ 433   4            machine_settings[11]=Rec_data[35];
+ 434   4            machine_settings[12]=Rec_data[36];
+ 435   4            machine_settings[13]=Rec_data[37];
+ 436   4            machine_settings[14]=Rec_data[38];
+ 437   4            machine_settings[15]=Rec_data[39];
+ 438   4            machine_settings[16]=Rec_data[40];
+ 439   4            machine_settings[17]=Rec_data[41];
+ 440   4            machine_settings[18]=Rec_data[42];
+ 441   4            machine_settings[19]=Rec_data[43];
+ 442   4            machine_settings[20]=Rec_data[44];
+ 443   4            machine_settings[21]=Rec_data[45];
+ 444   4            mix_recipe_time[0][0][0]=Rec_data[46];
+ 445   4            mix_recipe_time[0][0][1]=Rec_data[47];
+ 446   4            mix_recipe_time[0][1][0]=Rec_data[48];
+ 447   4            mix_recipe_time[0][1][1]=Rec_data[49];
+ 448   4            mix_recipe_time[1][0][0]=Rec_data[50];
+ 449   4            mix_recipe_time[1][0][1]=Rec_data[51];
+ 450   4            mix_recipe_time[1][1][0]=Rec_data[52];
+ 451   4            mix_recipe_time[1][1][1]=Rec_data[53];
+ 452   4            mix_recipe_time[2][0][0]=Rec_data[54];
+ 453   4            mix_recipe_time[2][0][1]=Rec_data[55];
+ 454   4            mix_recipe_time[2][1][0]=Rec_data[56];
+ 455   4            mix_recipe_time[2][1][1]=Rec_data[57];
+ 456   4            mix_recipe_time[3][0][0]=Rec_data[58];
+ 457   4            mix_recipe_time[3][0][1]=Rec_data[59];
+ 458   4            mix_recipe_time[3][1][0]=Rec_data[60];
+ 459   4            mix_recipe_time[3][1][1]=Rec_data[61];
+ 460   4            mix_recipe_time[4][0][0]=Rec_data[62];
+ 461   4            mix_recipe_time[4][0][1]=Rec_data[63];
+ 462   4            mix_recipe_time[4][1][0]=Rec_data[64];
+ 463   4            mix_recipe_time[4][1][1]=Rec_data[65];
+ 464   4            mix_recipe_time[4][2][0]=Rec_data[66];
+ 465   4            mix_recipe_time[4][2][1]=Rec_data[67];
+ 466   4            if(machine_settings[0]){password_locked = 1;}else{password_locked=0;}
+ 467   4            if(machine_settings[2]){
+ 468   5              Clean_order=1;
+ 469   5              system_state = SYSTEM_CLEANING;
+ 470   5              clean_display_updated  = 0;
+ 471   5            }
+ 472   4          }
+ 473   3          if(Rec_data[1]==0xB1&&Rec_data[3]==0x01)
+ 474   3          {
+ 475   4              led10_flash = 0;  // 清洗结束，LED10常亮
+ 476   4              system_state = SYSTEM_STANDBY;
+ 477   4              display_updated=0;
+ 478   4          }
+ 479   3      }
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 9   
+
+ 480   2          Rec_flag=0;
+ 481   2          UART_count = 0;  // 重置计数
+ 482   2        
+ 483   2      }
+ 484   1      
+ 485   1        
+ 486   1        
+ 487   1      } 
+ 488          void KEY_SCAN(void)
+ 489          {
+ 490   1          static uchar last_key_state = 0;
+ 491   1          static uchar debounce_counter = 0;
+ 492   1         uchar new_key_state = 0;
+ 493   1        if (GET_PA2) {
+ 494   2              new_key_state = KEY_HEAT1;
+ 495   2          } else if (GET_PA3) {
+ 496   2              new_key_state = KEY_COLD1;
+ 497   2          } else if (GET_PA4) {
+ 498   2              new_key_state = KEY_HEAT2;
+ 499   2          } else if (GET_PC1) {
+ 500   2              new_key_state = KEY_COLD2;
+ 501   2          } else if (GET_PB2) {
+ 502   2              new_key_state = KEY_HEAT3;
+ 503   2          } else if (GET_PB1) {
+ 504   2              new_key_state = KEY_COLD3;
+ 505   2          } else if (GET_PB0) {
+ 506   2              new_key_state = KEY_HEAT4;
+ 507   2          }else if  (GET_PC7) {
+ 508   2              new_key_state = KEY_COLD4;
+ 509   2          }else if(GET_PD2){
+ 510   2              new_key_state = KEY_HEAT5;
+ 511   2          }else if(GET_PD3){
+ 512   2              new_key_state = KEY_COLD5;
+ 513   2          }else if(GET_PD1){
+ 514   2              new_key_state = KEY_HEAT6;
+ 515   2          }else if(GET_PD4){
+ 516   2              new_key_state = KEY_COLD6;
+ 517   2          }else if(GET_PC3){
+ 518   2              new_key_state = CLEAN_START;
+ 519   2          }
+ 520   1          else {
+ 521   2              new_key_state = 0; // 没有按键按下
+ 522   2              IsTouch = 0;
+ 523   2              keys_data = 0;
+ 524   2              keys_data1 = 0;
+ 525   2              send_once=0;
+ 526   2              number_data[0]=0;
+ 527   2              number_data[1]=0;
+ 528   2              number_data[2]=0;
+ 529   2              number_data[3]=0;
+ 530   2              number_data[4]=0;
+ 531   2              number_data[5]=0;
+ 532   2              number_data[6]=0;
+ 533   2              number_data[7]=0;
+ 534   2          }
+ 535   1            // 防抖处理
+ 536   1          if (new_key_state == last_key_state) {
+ 537   2              if (debounce_counter < DEBOUNCE_THRESHOLD) {
+ 538   3                  debounce_counter++;
+ 539   3              } else {
+ 540   3                  // 状态稳定，更新按键值
+ 541   3                  Key_Data = new_key_state;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 10  
+
+ 542   3              }
+ 543   2          } else {
+ 544   2              debounce_counter = 0;
+ 545   2              last_key_state = new_key_state;
+ 546   2          }
+ 547   1      
+ 548   1        
+ 549   1      }
+ 550          void KeyProcessHandler(void)
+ 551          {
+ 552   1          uchar currentKey = Key_Data;  // 获取当前按键值
+ 553   1          uchar edge = 0;
+ 554   1         if (keyHandler.lastState != currentKey) {
+ 555   2              edge = 1; // 状态变化，检测到边缘
+ 556   2              keyHandler.lastState = currentKey;
+ 557   2          }
+ 558   1      
+ 559   1          switch (keyHandler.state) {
+ 560   2              case KEY_STATE_IDLE:
+ 561   2                  if (currentKey != 0 && edge) {
+ 562   3                      // 有按键按下
+ 563   3                      keyHandler.keyValue = currentKey;
+ 564   3                      keyHandler.state = KEY_STATE_PRESSED;
+ 565   3                      keyHandler.pressTime = 0;
+ 566   3                      Current_Key = currentKey;
+ 567   3                      Key_Event = KEY_EVENT_NONE;
+ 568   3                  }
+ 569   2                  break;
+ 570   2                  
+ 571   2              case KEY_STATE_PRESSED:
+ 572   2                  if (currentKey == keyHandler.keyValue) {
+ 573   3                      // 按键仍按住
+ 574   3                      keyHandler.pressTime++;
+ 575   3                      
+ 576   3                      // 检查是否达到长按时间
+ 577   3                      if (keyHandler.pressTime >= keyHandler.longPressTime) {
+ 578   4                          keyHandler.state = KEY_STATE_LONG;
+ 579   4                          Key_Event = KEY_EVENT_LONG;
+ 580   4                          HandleLongPressStart(keyHandler.keyValue); // 长按开始
+ 581   4                      }
+ 582   3                  } else if (currentKey == 0&& edge) {
+ 583   3                      // 按键已释放，判断为短按
+ 584   3                      keyHandler.state = KEY_STATE_SHORT;
+ 585   3                      Key_Event = KEY_EVENT_SHORT;
+ 586   3                      HandleShortPress(keyHandler.keyValue);
+ 587   3                  } else {
+ 588   3                      // 按下其他键，重置状态
+ 589   3                      keyHandler.state = KEY_STATE_IDLE;
+ 590   3                  }
+ 591   2                  break;
+ 592   2                  
+ 593   2              case KEY_STATE_LONG:
+ 594   2                  if (currentKey == 0&& edge) {
+ 595   3                      // 长按键释放
+ 596   3                      keyHandler.state = KEY_STATE_IDLE;
+ 597   3                      HandleLongPressRelease(keyHandler.keyValue); // 长按释放
+ 598   3                      Key_Event = KEY_EVENT_NONE;
+ 599   3                  } else if (currentKey != keyHandler.keyValue) {
+ 600   3                      // 按下其他键，重置状态
+ 601   3                      keyHandler.state = KEY_STATE_IDLE;
+ 602   3                      HandleLongPressRelease(keyHandler.keyValue); // 长按释放
+ 603   3                      Key_Event = KEY_EVENT_NONE;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 11  
+
+ 604   3                  }
+ 605   2                  // 仍然按住同一按键，保持KEY_STATE_LONG状态，不做任何处理
+ 606   2                  break;
+ 607   2                  
+ 608   2              case KEY_STATE_SHORT:
+ 609   2                  // 等待按键完全释放
+ 610   2                  if (currentKey == 0) {
+ 611   3                      keyHandler.state = KEY_STATE_IDLE;
+ 612   3                  } else if (currentKey != keyHandler.keyValue) {
+ 613   3                      // 按下其他键，重置状态
+ 614   3                      keyHandler.state = KEY_STATE_IDLE;
+ 615   3                      Key_Event = KEY_EVENT_NONE;
+ 616   3                  }
+ 617   2                  break;
+ 618   2          }
+ 619   1      }
+ 620          /****************************************************************
+ 621          //函数名：bit IsKeyShortPressed(uchar key)
+ 622          //功  能：检查指定按键是否短按
+ 623          //参  数：key - 要检查的按键
+ 624          //返回值：1-是短按，0-不是短按
+ 625          ****************************************************************/
+ 626          bit IsKeyShortPressed(uchar key)
+ 627          {
+ 628   1          if (Key_Event == KEY_EVENT_SHORT && Current_Key == key) {
+ 629   2              Key_Event = KEY_EVENT_NONE; // 清除事件
+ 630   2              return 1;
+ 631   2          }
+ 632   1          return 0;
+ 633   1      }
+ 634          
+ 635          /****************************************************************
+ 636          //函数名：bit IsKeyLongPressed(uchar key)
+ 637          //功  能：检查指定按键是否长按
+ 638          //参  数：key - 要检查的按键
+ 639          //返回值：1-是长按，0-不是长按
+ 640          ****************************************************************/
+ 641          bit IsKeyLongPressed(uchar key)
+ 642          {
+ 643   1          if (Key_Event == KEY_EVENT_LONG && Current_Key == key) {
+ 644   2              Key_Event = KEY_EVENT_NONE; // 清除事件
+ 645   2              return 1;
+ 646   2          }
+ 647   1          return 0;
+ 648   1      }
+ 649          
+ 650          /****************************************************************
+ 651          //函数名：bit IsKeyPressed(uchar key)
+ 652          //功  能：检查指定按键是否按下（当前状态）
+ 653          //参  数：key - 要检查的按键
+ 654          //返回值：1-按下，0-未按下
+ 655          ****************************************************************/
+ 656          bit IsKeyPressed(uchar key)
+ 657          {
+ 658   1          return (Key_Data == key);
+ 659   1      }
+ 660          // 原有的按键处理函数（简化）
+ 661          void HandleShortPress(uchar keyValue)
+ 662          {
+ 663   1          // 具体的按键处理现在在 ProcessSystemState 中根据状态处理
+ 664   1      }
+*** WARNING C280 IN LINE 661 OF User\Project.c: 'keyValue': unreferenced local variable
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 12  
+
+ 665          
+ 666          void HandleLongPressStart(uchar keyValue)
+ 667          {
+ 668   1          // 具体的按键处理现在在 ProcessSystemState 中根据状态处理
+ 669   1          if (system_state == SYSTEM_SETTING) {
+ 670   2              // 在设置状态中，记录长按的按键
+ 671   2              if (keyValue == KEY_COLD1 || keyValue == KEY_HEAT1) {
+ 672   3                  long_press_active = 1;
+ 673   3                  long_press_key = keyValue;
+ 674   3                  long_press_counter = 0;
+ 675   3                  
+ 676   3                  // 立即执行一次加减操作
+ 677   3                  if (keyValue == KEY_HEAT1) {
+ 678   4                      ChangeSettingValue(1);  // 增加
+ 679   4                  } else if (keyValue == KEY_COLD1) {
+ 680   4                      ChangeSettingValue(0);  // 减少
+ 681   4                  }
+ 682   3              }
+ 683   2          }
+ 684   1      }
+ 685          
+ 686          void HandleLongPressRelease(uchar keyValue)
+ 687          {
+ 688   1          // 释放处理
+ 689   1        if (long_press_active && long_press_key == keyValue) {
+ 690   2              long_press_active = 0;
+ 691   2              long_press_key = 0;
+ 692   2              long_press_counter = 0;
+ 693   2          }
+ 694   1      }
+ 695          // 添加长按持续处理函数
+ 696          void HandleLongPressContinuous(void)
+ 697          {
+ 698   1          if (long_press_active && system_state == SYSTEM_SETTING) {
+ 699   2              long_press_counter++;
+ 700   2              
+ 701   2              // 每LONG_PRESS_INTERVAL次调用执行一次加减操作
+ 702   2              if (long_press_counter >= LONG_PRESS_INTERVAL) {
+ 703   3                  long_press_counter = 0;
+ 704   3                  
+ 705   3                  if (long_press_key == KEY_HEAT1) {
+ 706   4                      ChangeSettingValue(1);  // 持续增加
+ 707   4                  } else if (long_press_key == KEY_COLD1) {
+ 708   4                      ChangeSettingValue(0);  // 持续减少
+ 709   4                  }
+ 710   3              }
+ 711   2          }
+ 712   1      }
+ 713          void sys_chose(void)
+ 714          {
+ 715   1            switch(system_state) {
+ 716   2              case SYSTEM_STANDBY:
+ 717   2                  HandleStandbyState();
+ 718   2                  break;
+ 719   2              case SYSTEM_SETTING:
+ 720   2                  HandleSettingState();
+ 721   2                  break;
+ 722   2              case SYSTEM_ALARM:
+ 723   2                 // HandleAlarmState();
+ 724   2                  break;
+ 725   2              case SYSTEM_PASSWORD:
+ 726   2                  HandlePasswordState();
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 13  
+
+ 727   2              break;
+ 728   2              case SYSTEM_CLEANING:
+ 729   2                  HandleCleanState();
+ 730   2                  break;
+ 731   2          }
+ 732   1      }
+ 733          //待机状态显示和处理
+ 734          void HandleStandbyState(void)
+ 735          {//     uchar i;
+ 736   1          // 检查温度是否有变化
+ 737   1      
+ 738   1          if (!display_updated || 
+ 739   1              water_low_flag!=last_water_low_flag||
+ 740   1              cold_temp_high!=last_cold_temp_high
+ 741   1            ) {
+ 742   2              
+ 743   2              // 温度有变化，更新显示
+ 744   2              OLED_Clear(0);
+ 745   2      //        GUI_ShowCHinese(32, 0, 16, "欢迎使用", 1);
+ 746   2                GUI_ShowString(32, 0, "Welcome", 16, 1);
+ 747   2              if(water_low_flag)
+ 748   2              {
+ 749   3                //GUI_ShowCHinese(0, 2, 16, "缺水", 1);
+ 750   3                GUI_ShowString(0, 2, "LowWater", 16, 1);
+ 751   3              }else{
+ 752   3                GUI_ShowString(0, 2,"        ",16, 1);
+ 753   3              }
+ 754   2      
+ 755   2              if(cold_temp_high)
+ 756   2              {
+ 757   3                GUI_ShowString(64, 2,"HighTemp",16, 1);
+ 758   3              }else{
+ 759   3                GUI_ShowString(64, 2,"        ",16, 1);
+ 760   3              }
+ 761   2              last_water_low_flag=water_low_flag;
+ 762   2              last_cold_temp_high=cold_temp_high;
+ 763   2              display_updated = 1;
+ 764   2          }
+ 765   1        if(IsKeyShortPressed(KEY_HEAT1))
+ 766   1        {
+ 767   2              keys_data = 0x01;     //按键值
+ 768   2              IsTouch = 1;        //按键标志位：1按下；0无动作
+ 769   2              if(machine_settings[1])
+ 770   2            {   
+ 771   3              if(sold_cups[0]>0)
+ 772   3              {
+ 773   4              sold_cups[0]=sold_cups[0]-1;
+ 774   4            }
+ 775   3              if(sold_cups[0]==0)
+ 776   3            {
+ 777   4                if(last_cup_made_flag[0] ==0)
+ 778   4                {
+ 779   5                  last_cup_made_flag[0] =1;
+ 780   5                }else
+ 781   4                {
+ 782   5                  last_cup_made_flag[0] =2;
+ 783   5                }
+ 784   4            }
+ 785   3          }
+ 786   2          }
+ 787   1          else if(IsKeyShortPressed(KEY_COLD1)) {
+ 788   2                keys_data = 0x02;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 14  
+
+ 789   2                IsTouch = 1;
+ 790   2                if(machine_settings[1])
+ 791   2              {
+ 792   3                if(sold_cups[1]>0)
+ 793   3                {
+ 794   4                sold_cups[1] = sold_cups[1] - 1;
+ 795   4                }
+ 796   3            if(sold_cups[1]==0)
+ 797   3            {
+ 798   4                if(last_cup_made_flag[1] ==0)
+ 799   4                {
+ 800   5                  last_cup_made_flag[1] =1;
+ 801   5                }else
+ 802   4                {
+ 803   5                  last_cup_made_flag[1] =2;
+ 804   5                }
+ 805   4            }
+ 806   3            }
+ 807   2            }
+ 808   1          else if(IsKeyShortPressed(KEY_HEAT2)) {
+ 809   2                keys_data = 0x04;
+ 810   2                IsTouch = 1;
+ 811   2              if(machine_settings[1])
+ 812   2              {
+ 813   3                if(sold_cups[2]>0)
+ 814   3                {sold_cups[2] = sold_cups[2] -1;
+ 815   4              }
+ 816   3        if(sold_cups[2]==0)
+ 817   3            {
+ 818   4                if(last_cup_made_flag[2] ==0)
+ 819   4                {
+ 820   5                  last_cup_made_flag[2] =1;
+ 821   5                }else
+ 822   4                {
+ 823   5                  last_cup_made_flag[2] =2;
+ 824   5                }
+ 825   4            }       
+ 826   3              }
+ 827   2          }
+ 828   1          else if(IsKeyShortPressed(KEY_COLD2)) {
+ 829   2                keys_data = 0x08;
+ 830   2                IsTouch = 1;
+ 831   2                if(machine_settings[1])
+ 832   2                  {
+ 833   3                    if(sold_cups[3]>0)
+ 834   3                {
+ 835   4                  sold_cups[3] = sold_cups[3] - 1;
+ 836   4                }
+ 837   3              if(sold_cups[3]==0)
+ 838   3            {
+ 839   4                if(last_cup_made_flag[3] ==0)
+ 840   4                {
+ 841   5                  last_cup_made_flag[3] =1;
+ 842   5                }else
+ 843   4                {
+ 844   5                  last_cup_made_flag[3] =2;
+ 845   5                }
+ 846   4            }         
+ 847   3                  } 
+ 848   2                }
+ 849   1          
+ 850   1          else if(IsKeyShortPressed(KEY_HEAT3)) {
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 15  
+
+ 851   2                keys_data = 0x10;
+ 852   2                IsTouch = 1;
+ 853   2              if(machine_settings[1])
+ 854   2                  {
+ 855   3                    if(sold_cups[4]>0)
+ 856   3                    {
+ 857   4                    sold_cups[4] = sold_cups[4] - 1;
+ 858   4                  }
+ 859   3              if(sold_cups[4]==0)
+ 860   3            {
+ 861   4                if(last_cup_made_flag[4] ==0)
+ 862   4                {
+ 863   5                  last_cup_made_flag[4] =1;
+ 864   5                }else
+ 865   4                {
+ 866   5                  last_cup_made_flag[4] =2;
+ 867   5                }
+ 868   4            }           
+ 869   3                }
+ 870   2          }
+ 871   1          else if(IsKeyShortPressed(KEY_COLD3)) {
+ 872   2                keys_data1 = 0x01;
+ 873   2                IsTouch = 1;
+ 874   2              if(machine_settings[1])
+ 875   2              {   
+ 876   3                if(sold_cups[5]>0)
+ 877   3                {
+ 878   4                sold_cups[5] = sold_cups[5] - 1;
+ 879   4              }
+ 880   3              if(sold_cups[5]==0)
+ 881   3            {
+ 882   4                if(last_cup_made_flag[5] ==0)
+ 883   4                {
+ 884   5                  last_cup_made_flag[5] =1;
+ 885   5                }else
+ 886   4                {
+ 887   5                  last_cup_made_flag[5] =2;
+ 888   5                }
+ 889   4            }   
+ 890   3            } 
+ 891   2          }
+ 892   1          else if(IsKeyShortPressed(KEY_HEAT4)) {
+ 893   2                keys_data1 = 0x02;
+ 894   2                IsTouch = 1;
+ 895   2              if(machine_settings[1])
+ 896   2              {
+ 897   3                if(sold_cups[6]>0)
+ 898   3                {
+ 899   4                  sold_cups[6] = sold_cups[6] - 1;
+ 900   4              }   
+ 901   3                if(sold_cups[6]==0)
+ 902   3            {
+ 903   4                if(last_cup_made_flag[6] ==0)
+ 904   4                {
+ 905   5                  last_cup_made_flag[6] =1;
+ 906   5                }else
+ 907   4                {
+ 908   5                  last_cup_made_flag[6] =2;
+ 909   5                }
+ 910   4            }
+ 911   3      }   
+ 912   2          }
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 16  
+
+ 913   1          else if(IsKeyShortPressed(KEY_COLD4)) {
+ 914   2                keys_data1 = 0x04;
+ 915   2                IsTouch = 1;
+ 916   2                if(machine_settings[1])
+ 917   2              {
+ 918   3                if(sold_cups[7]>0)
+ 919   3                {
+ 920   4                  sold_cups[7] = sold_cups[7] - 1;
+ 921   4              } 
+ 922   3              if(sold_cups[7]==0)
+ 923   3            {
+ 924   4                if(last_cup_made_flag[7] ==0)
+ 925   4                {
+ 926   5                  last_cup_made_flag[7] =1;
+ 927   5                }else
+ 928   4                {
+ 929   5                  last_cup_made_flag[7] =2;
+ 930   5                }
+ 931   4            }
+ 932   3      }
+ 933   2          }
+ 934   1          else if(IsKeyShortPressed(KEY_HEAT5)){
+ 935   2              keys_data1 = 0x08;
+ 936   2                IsTouch = 1;
+ 937   2          }
+ 938   1          else if(IsKeyShortPressed(KEY_COLD5)){
+ 939   2              keys_data1 = 0x10;
+ 940   2                IsTouch = 1;
+ 941   2          }
+ 942   1      
+ 943   1      
+ 944   1          if(IsKeyLongPressed(CLEAN_START)&&led_flash==0) {
+ 945   2                      // 热1长按 - 进入设置模式
+ 946   2            if(machine_settings[0]&& !unlocked)
+ 947   2            {
+ 948   3              system_state = SYSTEM_PASSWORD;
+ 949   3              display_updated = 0;
+ 950   3              password_displayed=0;
+ 951   3              password_input_mode = 1;
+ 952   3              password_index = 0;
+ 953   3              password_timeout_counter=0;
+ 954   3              memset(password_input, 0, PASSWORD_LENGTH);
+ 955   3              ui_show_result = 0;  // 清除显示结果标志
+ 956   3            }else{
+ 957   3                setting_sub_state=SETTING_COLD_TEMP;
+ 958   3                setting_sub_index = SET_COLD_TEMP_UPPER;
+ 959   3                system_state = SYSTEM_SETTING;
+ 960   3                ResetAllDisplayFlags();
+ 961   3                OLED_Clear(0);
+ 962   3                setting_display_updated = 0;  // 强制重新绘制
+ 963   3                setting_mode_exited = 1;      // 设置退出标志，确保完全重绘
+ 964   3            }
+ 965   2      
+ 966   2          }
+ 967   1         else if(IsKeyShortPressed(CLEAN_START)&&led_flash==0) {
+ 968   2           if (!machine_settings[0] || unlocked) {  // 密码功能关闭或已解锁
+ 969   3              Clean_order=1;
+ 970   3              system_state = SYSTEM_CLEANING;
+ 971   3              clean_display_updated  = 0;
+ 972   3              }
+ 973   2          }
+ 974   1        }
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 17  
+
+ 975          
+ 976          void HandleSettingState(void)
+ 977          {   
+ 978   1        if(IsKeyShortPressed(CLEAN_START)) {
+ 979   2           if(setting_sub_state == SETTING_COLD_TEMP) {
+ 980   3                  setting_sub_state = SETTING_COLD1_TEMP;
+ 981   3                  setting_sub_index = SET_COLD1_TEMP_UPPER;
+ 982   3              } else if(setting_sub_state == SETTING_COLD1_TEMP) {
+ 983   3                  setting_sub_state = SETTING_HEAT1_SETTING;
+ 984   3                  setting_sub_index = SET_POWDER;
+ 985   3              }else if(setting_sub_state == SETTING_HEAT1_SETTING) {
+ 986   3                  setting_sub_state = SETTING_COLD1_SETTING;
+ 987   3                  setting_sub_index = SET_POWDER1;
+ 988   3              }else if(setting_sub_state == SETTING_COLD1_SETTING) {
+ 989   3                  setting_sub_state = SETTING_HEAT2_SETTING;
+ 990   3                  setting_sub_index = SET_POWDER2;
+ 991   3              }else if(setting_sub_state == SETTING_HEAT2_SETTING) {
+ 992   3                  setting_sub_state = SETTING_COLD2_SETTING;
+ 993   3                  setting_sub_index = SET_POWDER3;
+ 994   3              }else if(setting_sub_state == SETTING_COLD2_SETTING) {
+ 995   3                  setting_sub_state = SETTING_HEAT3_SETTING;
+ 996   3                  setting_sub_index = SET_POWDER4;
+ 997   3              }else if(setting_sub_state == SETTING_HEAT3_SETTING) {
+ 998   3                  setting_sub_state = SETTING_MIX1_CH1;
+ 999   3                  setting_sub_index = SET_MIX1_CH1_MAIN;
+1000   3              }else if(setting_sub_state == SETTING_MIX1_CH1) {
+1001   3                  setting_sub_state = SETTING_MIX2_CH1;     // 1混2设置
+1002   3                  setting_sub_index = SET_MIX2_CH1_MAIN;
+1003   3              } else if(setting_sub_state == SETTING_MIX2_CH1) {
+1004   3                  setting_sub_state = SETTING_MIX1_CH2;     // 2混1设置
+1005   3                  setting_sub_index = SET_MIX1_CH2_MAIN;
+1006   3              } else if(setting_sub_state == SETTING_MIX1_CH2) {
+1007   3                  setting_sub_state = SETTING_MIX2_CH2;     // 2混2设置
+1008   3                  setting_sub_index = SET_MIX2_CH2_MAIN;
+1009   3              } else if(setting_sub_state == SETTING_MIX2_CH2) {
+1010   3                  setting_sub_state = SETTING_MIX1_CH3;     // 3混1设置
+1011   3                  setting_sub_index = SET_MIX1_CH3_MAIN;
+1012   3              } else if(setting_sub_state == SETTING_MIX1_CH3) {
+1013   3                  setting_sub_state = SETTING_MIX2_CH3;     // 3混2设置
+1014   3                  setting_sub_index = SET_MIX2_CH3_MAIN;
+1015   3              } else if(setting_sub_state == SETTING_MIX2_CH3) {
+1016   3                  setting_sub_state = SETTING_MIX1_CH4;     // 4混1设置
+1017   3                  setting_sub_index = SET_MIX1_CH4_MAIN;
+1018   3              } else if(setting_sub_state == SETTING_MIX1_CH4) {
+1019   3                  setting_sub_state = SETTING_MIX2_CH4;     // 4混2设置
+1020   3                  setting_sub_index = SET_MIX2_CH4_MAIN;
+1021   3              } else if(setting_sub_state == SETTING_MIX2_CH4) {
+1022   3                  setting_sub_state = SETTING_MIX1_CH5;     // 5混1设置
+1023   3                  setting_sub_index = SET_MIX1_CH5_MAIN;
+1024   3              } else if(setting_sub_state == SETTING_MIX1_CH5) {
+1025   3                  setting_sub_state = SETTING_MIX2_CH5;     // 5混2设置
+1026   3                  setting_sub_index = SET_MIX2_CH5_MAIN;
+1027   3              } else if(setting_sub_state == SETTING_MIX2_CH5) {
+1028   3                  setting_sub_state = SETTING_MIX3_CH5;     // 5混3设置
+1029   3                  setting_sub_index = SET_MIX3_CH5_MAIN;
+1030   3              }else if(setting_sub_state == SETTING_MIX3_CH5) {
+1031   3      //            setting_sub_state = MACHINE_SETTINGS_PAGE1;  // 新增机器设置
+1032   3      //            setting_sub_index = SET_PASSWORD_FUNC;
+1033   3      //        } else if(setting_sub_state == MACHINE_SETTINGS_PAGE1) {
+1034   3                  setting_sub_state = SETTING_COLD_TEMP;
+1035   3                  setting_sub_index = SET_COLD_TEMP_UPPER;
+1036   3              }
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 18  
+
+1037   2              else {
+1038   3                  setting_sub_state = SETTING_COLD_TEMP;
+1039   3                  setting_sub_index = SET_COLD_TEMP_UPPER;
+1040   3                  }
+1041   2                    setting_display_updated = 0;  // 状态改变，需要刷新
+1042   2            }
+1043   1        
+1044   1        else if(IsKeyShortPressed(KEY_HEAT1)) {
+1045   2            // 冷1短按 - 增加参数值
+1046   2              if (!long_press_active) {  // 确保不是长按触发
+1047   3                  ChangeSettingValue(1);
+1048   3                  setting_display_updated = 0;
+1049   3              }
+1050   2      
+1051   2        }
+1052   1        else if(IsKeyShortPressed(KEY_COLD1)) {
+1053   2            // 热2短按 - 减少参数值
+1054   2               if (!long_press_active) {  // 确保不是长按触发
+1055   3                  ChangeSettingValue(0);
+1056   3                  setting_display_updated = 0;
+1057   3              }
+1058   2        }
+1059   1        else if(IsKeyShortPressed(KEY_HEAT2)) {
+1060   2              switch(setting_sub_state) {
+1061   3      //            case SETTING_HEAT_TEMP:
+1062   3      //                // 在热水温度上限和下限之间切换
+1063   3      //                if(setting_sub_index == SET_HEAT_TEMP_UPPER) {
+1064   3      //                    setting_sub_index = SET_HEAT_TEMP_LOWER;
+1065   3      //                } else {
+1066   3      //                    setting_sub_index = SET_HEAT_TEMP_UPPER;
+1067   3      //                }
+1068   3      //                break;
+1069   3                  case SETTING_COLD_TEMP:
+1070   3                      // 在冷水温度上限和下限之间切换
+1071   3                      if(setting_sub_index == SET_COLD_TEMP_UPPER) {
+1072   4                          setting_sub_index = SET_COLD_TEMP_LOWER;
+1073   4                      } else {
+1074   4                          setting_sub_index = SET_COLD_TEMP_UPPER;
+1075   4                      }
+1076   3                      break;
+1077   3                   case SETTING_COLD1_TEMP:
+1078   3                      // 在冷水温度上限和下限之间切换
+1079   3                      if(setting_sub_index == SET_COLD1_TEMP_UPPER) {
+1080   4                          setting_sub_index = SET_COLD1_TEMP_LOWER;
+1081   4                      } else {
+1082   4                          setting_sub_index = SET_COLD1_TEMP_UPPER;
+1083   4                      }
+1084   3                      break;
+1085   3                  case SETTING_HEAT1_SETTING:
+1086   3                      // 在1热设置的各个子项之间循环切换
+1087   3                      setting_sub_index++;
+1088   3                      if(setting_sub_index > SET_WATER) {
+1089   4                          setting_sub_index = SET_POWDER;
+1090   4                      }
+1091   3                      break;
+1092   3                  case SETTING_COLD1_SETTING:
+1093   3                      // 在1热设置的各个子项之间循环切换
+1094   3                      setting_sub_index++;
+1095   3                      if(setting_sub_index > SET_WATER1) {
+1096   4                          setting_sub_index = SET_POWDER1;
+1097   4                      }
+1098   3                      break;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 19  
+
+1099   3                  case SETTING_HEAT2_SETTING:
+1100   3                      // 在1热设置的各个子项之间循环切换
+1101   3                      setting_sub_index++;
+1102   3                      if(setting_sub_index > SET_WATER2) {
+1103   4                          setting_sub_index = SET_POWDER2;
+1104   4                      }
+1105   3                      break;
+1106   3                  case SETTING_COLD2_SETTING:
+1107   3                      // 在1热设置的各个子项之间循环切换
+1108   3                      setting_sub_index++;
+1109   3                      if(setting_sub_index > SET_WATER3) {
+1110   4                          setting_sub_index = SET_POWDER3;
+1111   4                      }
+1112   3                      break;
+1113   3                  case SETTING_HEAT3_SETTING:
+1114   3                      // 在1热设置的各个子项之间循环切换
+1115   3                      setting_sub_index++;
+1116   3                      if(setting_sub_index > SET_WATER4) {
+1117   4                          setting_sub_index = SET_POWDER4;
+1118   4                      }
+1119   3                      break;
+1120   3                case SETTING_MIX1_CH1:
+1121   3                      if (setting_sub_index == SET_MIX1_CH1_MAIN) {
+1122   4                          setting_sub_index = SET_MIX1_CH1_AUX;
+1123   4                      } else {
+1124   4                          setting_sub_index = SET_MIX1_CH1_MAIN;
+1125   4                      }
+1126   3                      break;
+1127   3                  case SETTING_MIX2_CH1:
+1128   3                      if (setting_sub_index == SET_MIX2_CH1_MAIN) {
+1129   4                          setting_sub_index = SET_MIX2_CH1_AUX;
+1130   4                      } else {
+1131   4                          setting_sub_index = SET_MIX2_CH1_MAIN;
+1132   4                      }
+1133   3                      break;
+1134   3                  case SETTING_MIX1_CH2:
+1135   3                      if (setting_sub_index == SET_MIX1_CH2_MAIN) {
+1136   4                          setting_sub_index = SET_MIX1_CH2_AUX;
+1137   4                      } else {
+1138   4                          setting_sub_index = SET_MIX1_CH2_MAIN;
+1139   4                      }
+1140   3                      break;
+1141   3                  case SETTING_MIX2_CH2:
+1142   3                      if (setting_sub_index == SET_MIX2_CH2_MAIN) {
+1143   4                          setting_sub_index = SET_MIX2_CH2_AUX;
+1144   4                      } else {
+1145   4                          setting_sub_index = SET_MIX2_CH2_MAIN;
+1146   4                      }
+1147   3                      break;
+1148   3                  case SETTING_MIX1_CH3:
+1149   3                      if (setting_sub_index == SET_MIX1_CH3_MAIN) {
+1150   4                          setting_sub_index = SET_MIX1_CH3_AUX;
+1151   4                      } else {
+1152   4                          setting_sub_index = SET_MIX1_CH3_MAIN;
+1153   4                      }
+1154   3                      break;
+1155   3                  case SETTING_MIX2_CH3:
+1156   3                      if (setting_sub_index == SET_MIX2_CH3_MAIN) {
+1157   4                          setting_sub_index = SET_MIX2_CH3_AUX;
+1158   4                      } else {
+1159   4                          setting_sub_index = SET_MIX2_CH3_MAIN;
+1160   4                      }
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 20  
+
+1161   3                      break;
+1162   3                  case SETTING_MIX1_CH4:
+1163   3                      if (setting_sub_index == SET_MIX1_CH4_MAIN) {
+1164   4                          setting_sub_index = SET_MIX1_CH4_AUX;
+1165   4                      } else {
+1166   4                          setting_sub_index = SET_MIX1_CH4_MAIN;
+1167   4                      }
+1168   3                      break;
+1169   3                  case SETTING_MIX2_CH4:
+1170   3                      if (setting_sub_index == SET_MIX2_CH4_MAIN) {
+1171   4                          setting_sub_index = SET_MIX2_CH4_AUX;
+1172   4                      } else {
+1173   4                          setting_sub_index = SET_MIX2_CH4_MAIN;
+1174   4                      }
+1175   3                      break;
+1176   3                  case SETTING_MIX1_CH5:
+1177   3                      if (setting_sub_index == SET_MIX1_CH5_MAIN) {
+1178   4                          setting_sub_index = SET_MIX1_CH5_AUX;
+1179   4                      } else {
+1180   4                          setting_sub_index = SET_MIX1_CH5_MAIN;
+1181   4                      }
+1182   3                      break;
+1183   3                  case SETTING_MIX2_CH5:
+1184   3                      if (setting_sub_index == SET_MIX2_CH5_MAIN) {
+1185   4                          setting_sub_index = SET_MIX2_CH5_AUX;
+1186   4                      } else {
+1187   4                          setting_sub_index = SET_MIX2_CH5_MAIN;
+1188   4                      }
+1189   3                      break;
+1190   3                  case SETTING_MIX3_CH5:
+1191   3                      if (setting_sub_index == SET_MIX3_CH5_MAIN) {
+1192   4                          setting_sub_index = SET_MIX3_CH5_AUX;
+1193   4                      } else {
+1194   4                          setting_sub_index = SET_MIX3_CH5_MAIN;
+1195   4                      }
+1196   3                      break;
+1197   3      
+1198   3      
+1199   3              }
+1200   2               setting_display_updated = 0;  // 索引改变，需要刷新
+1201   2          }
+1202   1        else if(IsKeyLongPressed(CLEAN_START)) {
+1203   2              // 热1长按 - 退出设置模式
+1204   2              system_state = SYSTEM_STANDBY;
+1205   2              setting_sub_state = 0xFF;
+1206   2              setting_sub_index = 0xFF;
+1207   2              display_updated = 0;  // 强制刷新待机界面显示
+1208   2              ResetAllDisplayFlags();
+1209   2              SET_end=1;
+1210   2              OLED_Clear(0);
+1211   2          }
+1212   1          UpdateSettingDisplay();
+1213   1      }
+1214          //void HandlePasswordState(void)
+1215          //{
+1216          //  static unsigned long last_password_timeout_counter=0;
+1217          //      // 清除非冷5键的按键事件，防止密码超时后误触发
+1218          //    if (Key_Event != KEY_EVENT_NONE && Current_Key != KEY_COLD5) {
+1219          //        Key_Event = KEY_EVENT_NONE;  // 清除按键事件
+1220          //        Current_Key = 0;              // 清除当前按键
+1221          //    }
+1222          //   // 超时处理
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 21  
+
+1223          //    password_timeout_counter++;
+1224          //    if (password_timeout_counter >= PASSWORD_TIMEOUT) {
+1225          //        // 30秒超时，返回待机状态
+1226          //        system_state = SYSTEM_STANDBY;
+1227          //        display_updated = 0;
+1228          //        ResetAllDisplayFlags();
+1229          //      Key_Event = KEY_EVENT_NONE;
+1230          //        Current_Key = 0;
+1231          //        OLED_Clear(0);
+1232          //       
+1233          //    }
+1234          //     if (!display_updated || 
+1235          //        water_low_flag!=last_water_low_flag||
+1236          //        cold_temp_high!=last_cold_temp_high||
+1237          //        sold_cups[1] != last_sold_cups[1] ||
+1238          //        sold_cups[3] != last_sold_cups[3] ||
+1239          //        sold_cups[5] != last_sold_cups[5] ||
+1240          //        sold_cups[7] != last_sold_cups[7]) {
+1241          //        
+1242          //        // 温度有变化，更新显示
+1243          //        OLED_Clear(0);
+1244          ////        GUI_ShowCHinese(32, 0, 16, "欢迎使用", 1);
+1245          //          GUI_ShowString(32, 0, "Welcome", 16, 1);
+1246          ////        GUI_ShowString(96, 0, "      ", 16, 1);  // 预留2位数字空间
+1247          ////        GUI_ShowNum(96, 0, password_timeout_counter, 4, 16, 1);  // 显示初始倒计时
+1248          //        if(water_low_flag)
+1249          //        {
+1250          //          //GUI_ShowCHinese(0, 2, 16, "缺水", 1);
+1251          //          GUI_ShowString(0, 2, "LowWater", 16, 1);
+1252          //        }else{
+1253          //          GUI_ShowString(0, 2,"        ",16, 1);
+1254          //        }
+1255          
+1256          //        if(cold_temp_high)
+1257          //        {
+1258          //          GUI_ShowString(64, 2,"HighTemp",16, 1);
+1259          //        }else{
+1260          //          GUI_ShowString(64, 2,"        ",16, 1);
+1261          //        }
+1262          //  
+1263          //      if(machine_settings[1])
+1264          //      {
+1265          //       if((sold_cups[1]<=5&&sold_cups[1]>0))
+1266          //       {
+1267          //         GUI_ShowString(0, 4, "C1", 16, 1);
+1268          ////         GUI_ShowCHinese(24,4,16,"缺料",1);
+1269          //         GUI_ShowString(16, 4, "Lack", 16, 1);
+1270          //       }
+1271          //        else if(sold_cups[1]==0)
+1272          //        {
+1273          //          GUI_ShowString(0, 4, "C1", 16, 1);
+1274          ////          GUI_ShowCHinese(24,4,16,"售罄",1);
+1275          //           GUI_ShowString(16, 4, "Soldout", 8, 1);
+1276          //        }
+1277          //        else{
+1278          //          GUI_ShowString(0, 4,"       ",16, 1);
+1279          //        }
+1280          //         if((sold_cups[3]<=5&&sold_cups[3]>0))
+1281          //       {
+1282          //         GUI_ShowString(64, 4, "C2", 16, 1);
+1283          ////         GUI_ShowCHinese(88,4,16,"缺料",1);
+1284          //          GUI_ShowString(80, 4, "Lack", 16, 1);
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 22  
+
+1285          //       }else if(sold_cups[3]==0)
+1286          //        {
+1287          //          GUI_ShowString(64, 4, "C2", 16, 1);
+1288          ////          GUI_ShowCHinese(88,4,16,"售罄",1);
+1289          //          GUI_ShowString(80, 4, "Soldout", 8, 1);
+1290          //        } else{
+1291          //          GUI_ShowString(64, 4,"       ",16, 1);
+1292          //        }
+1293          ////        // 第3行：冷3, 冷4
+1294          //          if((sold_cups[5]<=5&&sold_cups[5]>0))
+1295          //       {
+1296          //        GUI_ShowString(0, 6, "C3", 16, 1);
+1297          ////         GUI_ShowCHinese(24,6,16,"缺料",1);
+1298          //          GUI_ShowString(16, 6, "Lack", 16, 1);
+1299          //       }else if(sold_cups[5]==0)
+1300          //        {
+1301          //          GUI_ShowString(0, 6, "C3", 16, 1);
+1302          ////          GUI_ShowCHinese(24,6,16,"售罄",1);
+1303          //          GUI_ShowString(16, 6, "Soldout", 8, 1);
+1304          //        } else{
+1305          //          GUI_ShowString(0, 6,"       ",16, 1);
+1306          //        }
+1307          //        
+1308          //          if((sold_cups[7]<=5&&sold_cups[7]>0))
+1309          //        {
+1310          //          GUI_ShowString(64, 6, "C4", 16, 1);
+1311          ////          GUI_ShowCHinese(88,6,16,"缺料",1);
+1312          //           GUI_ShowString(80, 6, "Lack", 16, 1);
+1313          //          }else if(sold_cups[7]==0)
+1314          //        {
+1315          //          GUI_ShowString(64, 6, "C4", 16, 1);
+1316          ////          GUI_ShowCHinese(88,6,16,"售罄",1);
+1317          //          GUI_ShowString(80, 6, "Soldout", 8, 1);
+1318          //        } else{
+1319          //          GUI_ShowString(64, 6,"       ",16, 1);
+1320          //        }
+1321          //      }
+1322          //      else
+1323          //      {
+1324          //        GUI_ShowString(0, 4,"       ",16, 1);
+1325          //        GUI_ShowString(64, 4,"       ",16, 1);
+1326          //        GUI_ShowString(0, 6,"       ",16, 1);
+1327          //        GUI_ShowString(64, 6,"       ",16, 1);
+1328          //      }
+1329          //        last_water_low_flag=water_low_flag;
+1330          //        last_cold_temp_high=cold_temp_high;
+1331          //        last_sold_cups[1] = sold_cups[1];
+1332          //        last_sold_cups[3] = sold_cups[3];
+1333          //        last_sold_cups[5] = sold_cups[5];
+1334          //        last_sold_cups[7] = sold_cups[7];
+1335          //        display_updated = 1;
+1336          //    }
+1337          ////    if(last_password_timeout_counter!=password_timeout_counter)
+1338          ////    {
+1339          ////      GUI_ShowNum_Direct(96, 0, 0, 4, 16, 0);  // 反色清除旧数字
+1340          ////      GUI_ShowNum_Direct(96, 0, password_timeout_counter, 4, 16, 1);  // 绘制新数字
+1341          ////      last_password_timeout_counter=password_timeout_counter;
+1342          ////    }
+1343          //     if (IsKeyLongPressed(KEY_COLD5))
+1344          //     {
+1345          //          setting_sub_state=SETTING_COLD_TEMP;
+1346          //          setting_sub_index = SET_COLD_TEMP_UPPER;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 23  
+
+1347          //          system_state = SYSTEM_SETTING;
+1348          //          ResetAllDisplayFlags();
+1349          //          OLED_Clear(0);
+1350          //          setting_display_updated = 0;  // 强制重新绘制
+1351          //          setting_mode_exited = 1;      // 设置退出标志，确保完全重绘
+1352          //     } else if(IsKeyShortPressed(KEY_COLD5)) {
+1353          //        Clean_order=1;
+1354          //        system_state = SYSTEM_CLEANING;
+1355          //        clean_display_updated  = 0;
+1356          //        
+1357          //    }else
+1358          //    {
+1359          //      
+1360          //    }
+1361          //}
+1362          // 修改 HandlePasswordState 函数
+1363          void HandlePasswordState(void)
+1364          {
+1365   1        
+1366   1          // 处理数字键输入
+1367   1        uchar pressed_key = 0;
+1368   1        // 如果正在显示结果，不需要处理按键
+1369   1        if (ui_show_result) {
+1370   2          // 显示结果（已经在定时器中控制返回）
+1371   2          return;
+1372   2        }
+1373   1        
+1374   1        // 初始化密码输入界面
+1375   1        if (!password_displayed) {
+1376   2          OLED_Clear(0);
+1377   2          GUI_ShowString(32, 2, "Password", 16, 1);
+1378   2          GUI_ShowString(8, 4, "- - -", 16, 1);  // 初始显示四个减号
+1379   2          password_displayed = 1;
+1380   2          password_timeout_timer = 0;  // 重置超时计时器
+1381   2        }
+1382   1        
+1383   1      
+1384   1        
+1385   1        if (IsKeyShortPressed(KEY_COLD1)) {
+1386   2          pressed_key = 2;
+1387   2        } else if (IsKeyShortPressed(KEY_COLD2)) {
+1388   2          pressed_key = 4;
+1389   2        } else if (IsKeyShortPressed(KEY_COLD3)) {
+1390   2          pressed_key = 6;
+1391   2        } else if (IsKeyShortPressed(KEY_COLD4)) {
+1392   2          pressed_key = 8;
+1393   2        } else if (IsKeyShortPressed(KEY_HEAT1)) {
+1394   2          pressed_key = 1;
+1395   2        } else if (IsKeyShortPressed(KEY_HEAT2)) {
+1396   2          pressed_key = 3;
+1397   2        } else if (IsKeyShortPressed(KEY_HEAT3)) {
+1398   2          pressed_key = 5;
+1399   2        } else if (IsKeyShortPressed(KEY_HEAT4)) {
+1400   2          pressed_key = 7;
+1401   2        }
+1402   1        
+1403   1        if (pressed_key > 0 && password_index < PASSWORD_LENGTH) {
+1404   2          password_input[password_index] = pressed_key;
+1405   2          
+1406   2          // 在对应位置显示星号
+1407   2          GUI_ShowString(8 + password_index * 16, 4, "*", 16, 1);
+1408   2          
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 24  
+
+1409   2          password_index++;
+1410   2          
+1411   2          // 如果输入了四位密码，立即验证
+1412   2          if (password_index == PASSWORD_LENGTH) {
+1413   3            // 验证密码
+1414   3            bit correct = 1;
+1415   3            uchar i;
+1416   3            for (i = 0; i < PASSWORD_LENGTH; i++) {
+1417   4              if (password_input[i] != preset_password[i]) {
+1418   5                correct = 0;
+1419   5                break;
+1420   5              }
+1421   4            }
+1422   3            
+1423   3            if (correct) {
+1424   4              // 密码正确，解锁
+1425   4              unlocked = 1;
+1426   4              unlock_timer = 0;
+1427   4              password_input_mode = 0;
+1428   4              ui_result_correct = 1;
+1429   4              
+1430   4              // 显示成功信息
+1431   4              OLED_Clear(0);
+1432   4              GUI_ShowString(32, 2, "Correct", 16, 1);
+1433   4            } else {
+1434   4              // 密码错误，保持锁定
+1435   4              ui_result_correct = 0;
+1436   4              
+1437   4              // 显示错误信息
+1438   4              OLED_Clear(0);
+1439   4              GUI_ShowString(32, 2, "Wrong", 16, 1);
+1440   4            }
+1441   3            
+1442   3            // 启动结果显示计时
+1443   3            ui_show_result = 1;
+1444   3            ui_result_timer = 0;
+1445   3          }
+1446   2        }
+1447   1        
+1448   1      
+1449   1      }
+1450          void HandleCleanState(void)
+1451          {
+1452   1          // 初始化显示
+1453   1          if (!clean_display_updated) {
+1454   2              OLED_Clear(0);
+1455   2      //        GUI_ShowCHinese(32, 2, 16, "清洗中", 1);  // 显示"清洗中"
+1456   2            GUI_ShowString(32, 2, "Cleaning", 16, 1);
+1457   2              clean_display_updated  = 1;
+1458   2             led10_flash = 1;  // 进入清洗状态时设置LED10闪烁
+1459   2          clean_counter=0;
+1460   2          clean_step=0;
+1461   2          }
+1462   1          
+1463   1          
+1464   1      }
+1465          void ChangeSettingValue(uint change)
+1466          {
+1467   1          switch(setting_sub_state) {
+1468   2              case SETTING_HEAT_TEMP:
+1469   2                  if(setting_sub_index == SET_HEAT_TEMP_UPPER) {
+1470   3                      if(change > 0) {
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 25  
+
+1471   4                          // 增加
+1472   4                          if(heat_temp_upper < 99) heat_temp_upper++;
+1473   4                      } else {
+1474   4                          // 减少 - 添加更严格的边界检查
+1475   4                          if(heat_temp_upper > heat_temp_lower + 1) {
+1476   5                              heat_temp_upper--;
+1477   5                          } else if(heat_temp_upper > 0) {
+1478   5                              heat_temp_upper = (heat_temp_lower > 0) ? heat_temp_lower : 1;
+1479   5                          }
+1480   4                      }
+1481   3                  } else {
+1482   3                      // 下限设置
+1483   3                      if(change > 0) {
+1484   4                          if(heat_temp_lower < heat_temp_upper - 1) {
+1485   5                              heat_temp_lower++;
+1486   5                          }
+1487   4                      } else {
+1488   4                          if(heat_temp_lower > 0) {
+1489   5                              heat_temp_lower--;
+1490   5                          }
+1491   4                      }
+1492   3                  }
+1493   2                  break;
+1494   2                  
+1495   2              case SETTING_COLD_TEMP:
+1496   2                  if(setting_sub_index == SET_COLD_TEMP_UPPER) {
+1497   3                      // 冷水温度上限
+1498   3                      if(change > 0) {
+1499   4                          cold_temp_upper++;
+1500   4                          if(cold_temp_upper > 99) cold_temp_upper = 99;
+1501   4                      } else {
+1502   4                          if(cold_temp_upper > 0) {
+1503   5                              cold_temp_upper--;
+1504   5                              if(cold_temp_upper < cold_temp_lower) 
+1505   5                                  cold_temp_upper = cold_temp_lower;
+1506   5                          }
+1507   4                      }
+1508   3                  } else {
+1509   3                      // 冷水温度下限
+1510   3                      if(change > 0) {
+1511   4                          cold_temp_lower++;
+1512   4                          if(cold_temp_lower > cold_temp_upper) 
+1513   4                              cold_temp_lower = cold_temp_upper;
+1514   4                      } else {
+1515   4                          if(cold_temp_lower > 0) {
+1516   5                              cold_temp_lower--;
+1517   5                          }
+1518   4                      }
+1519   3                  }
+1520   2                  break;
+1521   2                  
+1522   2              case SETTING_COLD1_TEMP:
+1523   2                  if(setting_sub_index == SET_COLD1_TEMP_UPPER) {
+1524   3                      // 冷藏温度上限
+1525   3                      if(change > 0) {
+1526   4                          cold1_temp_upper++;
+1527   4                          if(cold1_temp_upper > 99) cold1_temp_upper = 99;
+1528   4                      } else {
+1529   4                          if(cold1_temp_upper > 0) {
+1530   5                              cold1_temp_upper--;
+1531   5                              if(cold1_temp_upper < cold1_temp_lower) 
+1532   5                                  cold1_temp_upper = cold1_temp_lower;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 26  
+
+1533   5                          }
+1534   4                      }
+1535   3                  } else {
+1536   3                      // 冷藏温度下限
+1537   3                      if(change > 0) {
+1538   4                          cold1_temp_lower++;
+1539   4                          if(cold1_temp_lower > cold1_temp_upper) 
+1540   4                              cold1_temp_lower = cold1_temp_upper;
+1541   4                      } else {
+1542   4                          if(cold1_temp_lower > 0) {
+1543   5                              cold1_temp_lower--;
+1544   5                          }
+1545   4                      }
+1546   3                  }
+1547   2                  break;
+1548   2                  
+1549   2              case SETTING_HEAT1_SETTING:
+1550   2                  switch(setting_sub_index) {
+1551   3                      case SET_POWDER:
+1552   3                          // 粉量设置
+1553   3                          if(change > 0) {
+1554   4                              powder_time[0]++;
+1555   4                              if(powder_time[0] > 999) powder_time[0] = 999;
+1556   4                          } else {
+1557   4                              if(powder_time[0] > 0) {
+1558   5                                  powder_time[0]--;
+1559   5                              }
+1560   4                          }
+1561   3                          break;
+1562   3                      case SET_WATER:
+1563   3                          // 水量设置
+1564   3                          if(change > 0) {
+1565   4                              water_time[0]++;
+1566   4                              if(water_time[0] > 999) water_time[0] = 999;
+1567   4                          } else {
+1568   4                              if(water_time[0] > 0) {
+1569   5                                  water_time[0]--;
+1570   5                              }
+1571   4                          }
+1572   3                          break;
+1573   3      
+1574   3                  }
+1575   2                  break;
+1576   2              case SETTING_COLD1_SETTING:
+1577   2                  switch(setting_sub_index) {
+1578   3                      case SET_POWDER1:
+1579   3                          // 粉量设置
+1580   3                          if(change > 0) {
+1581   4                              powder_time[1]++;
+1582   4                              if(powder_time[1] > 999) powder_time[1] = 999;
+1583   4                          } else {
+1584   4                              if(powder_time[1] > 0) {
+1585   5                                  powder_time[1]--;
+1586   5                              }
+1587   4                      }
+1588   3                      break;
+1589   3                  case SET_WATER1:
+1590   3                          // 水量设置
+1591   3                          if(change > 0) {
+1592   4                              water_time[1]++;
+1593   4                              if(water_time[1] > 999) water_time[1] = 999;
+1594   4                          } else {
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 27  
+
+1595   4                              if(water_time[1] > 0) {
+1596   5                                  water_time[1]--;
+1597   5                              }
+1598   4                          }
+1599   3                      break;
+1600   3      
+1601   3                  }
+1602   2                  break;
+1603   2              case SETTING_HEAT2_SETTING:
+1604   2                  switch(setting_sub_index) {
+1605   3                      case SET_POWDER2:
+1606   3                          // 粉量设置
+1607   3                          if(change > 0) {
+1608   4                              powder_time[2]++;
+1609   4                              if(powder_time[2] > 999) powder_time[2] = 999;
+1610   4                          } else {
+1611   4                              if(powder_time[2] > 0) {
+1612   5                                  powder_time[2]--;
+1613   5                              }
+1614   4                          }
+1615   3                      break;
+1616   3                  case SET_WATER2:
+1617   3                          // 水量设置
+1618   3                          if(change > 0) {
+1619   4                              water_time[2]++;
+1620   4                              if(water_time[2] > 999) water_time[2] = 999;
+1621   4                          } else {
+1622   4                              if(water_time[2] > 0) {
+1623   5                                  water_time[2]--;
+1624   5                              }
+1625   4                          }
+1626   3                      break;
+1627   3      
+1628   3                  }
+1629   2                  break;
+1630   2              case SETTING_COLD2_SETTING:
+1631   2                  switch(setting_sub_index) {
+1632   3                      case SET_POWDER3:
+1633   3                          // 粉量设置
+1634   3                          if(change > 0) {
+1635   4                              powder_time[3]++;
+1636   4                              if(powder_time[3] > 999) powder_time[3] = 999;
+1637   4                          } else {
+1638   4                              if(powder_time[3] > 0) {
+1639   5                                  powder_time[3]--;
+1640   5                              }
+1641   4                          }
+1642   3                      break;
+1643   3                  case SET_WATER3:
+1644   3                          // 水量设置
+1645   3                          if(change > 0) {
+1646   4                              water_time[3]++;
+1647   4                              if(water_time[3] > 999) water_time[3] = 999;
+1648   4                          } else {
+1649   4                              if(water_time[3] > 0) {
+1650   5                                  water_time[3]--;
+1651   5                              }
+1652   4                          }
+1653   3                      break;
+1654   3      
+1655   3                  }
+1656   2                  break;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 28  
+
+1657   2              case SETTING_HEAT3_SETTING:
+1658   2                  switch(setting_sub_index) {
+1659   3                      case SET_POWDER4:
+1660   3                          // 粉量设置
+1661   3                          if(change > 0) {
+1662   4                              powder_time[4]++;
+1663   4                              if(powder_time[4] > 999) powder_time[4] = 999;
+1664   4                          } else {
+1665   4                              if(powder_time[4] > 0) {
+1666   5                                  powder_time[4]--;
+1667   5                              }
+1668   4                          }
+1669   3                      break;
+1670   3                  case SET_WATER4:
+1671   3                          // 水量设置
+1672   3                          if(change > 0) {
+1673   4                              water_time[4]++;
+1674   4                              if(water_time[4] > 999) water_time[4] = 999;
+1675   4                          } else {
+1676   4                              if(water_time[4] > 0) {
+1677   5                                  water_time[4]--;
+1678   5                              }
+1679   4                          }
+1680   3                      break;
+1681   3                        }
+1682   2                  break;
+1683   2                  case SETTING_MIX1_CH1:
+1684   2                  case SETTING_MIX2_CH1:
+1685   2                  case SETTING_MIX1_CH2:
+1686   2                  case SETTING_MIX2_CH2:
+1687   2                  case SETTING_MIX1_CH3:
+1688   2                  case SETTING_MIX2_CH3:
+1689   2                  case SETTING_MIX1_CH4:
+1690   2                  case SETTING_MIX2_CH4:
+1691   2                  case SETTING_MIX1_CH5:
+1692   2                  case SETTING_MIX2_CH5:
+1693   2                  case SETTING_MIX3_CH5:
+1694   2                      HandleMixRecipeChange(change);
+1695   2                      break;
+1696   2              
+1697   2                        // 添加机器设置的处理
+1698   2      //        case MACHINE_SETTINGS_PAGE1:
+1699   2      ////        case MACHINE_SETTINGS_PAGE2:
+1700   2      ////        case MACHINE_SETTINGS_PAGE3:
+1701   2      ////        case MACHINE_SETTINGS_PAGE4:
+1702   2      ////        case MACHINE_SETTINGS_PAGE5:
+1703   2      ////        case MACHINE_SETTINGS_PAGE6:
+1704   2      //            // 切换开关状态（0关，1开）
+1705   2      //            if(setting_sub_index >= SET_PASSWORD_FUNC && setting_sub_index <= SET_INTERMITTENT_POWDER4) 
+             -{
+1706   2      //                uchar index = setting_sub_index - SET_PASSWORD_FUNC;
+1707   2      //                if(index < MACHINE_SETTINGS_COUNT) {
+1708   2      //                    // 切换开关状态
+1709   2      //                    machine_settings[index] = !machine_settings[index];
+1710   2      //                }
+1711   2      //            }
+1712   2      //            break;
+1713   2          }
+1714   1          // 标记需要更新显示
+1715   1          setting_display_updated = 0;
+1716   1      }
+1717          void HandleMixRecipeChange(uint change)
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 29  
+
+1718          {
+1719   1          uchar channel = 0, recipe = 0;
+1720   1          
+1721   1          // 根据当前设置状态确定通道和配方号
+1722   1          switch(setting_sub_state) {
+1723   2              case SETTING_MIX1_CH1: channel = 0; recipe = 0; break;
+1724   2              case SETTING_MIX2_CH1: channel = 0; recipe = 1; break;
+1725   2              case SETTING_MIX1_CH2: channel = 1; recipe = 0; break;
+1726   2              case SETTING_MIX2_CH2: channel = 1; recipe = 1; break;
+1727   2              case SETTING_MIX1_CH3: channel = 2; recipe = 0; break;
+1728   2              case SETTING_MIX2_CH3: channel = 2; recipe = 1; break;
+1729   2              case SETTING_MIX1_CH4: channel = 3; recipe = 0; break;
+1730   2              case SETTING_MIX2_CH4: channel = 3; recipe = 1; break;
+1731   2              case SETTING_MIX1_CH5: channel = 4; recipe = 0; break;
+1732   2              case SETTING_MIX2_CH5: channel = 4; recipe = 1; break;
+1733   2              case SETTING_MIX3_CH5: channel = 4; recipe = 2; break;
+1734   2          }
+1735   1          
+1736   1          // 根据当前选中的子项调整对应的参数
+1737   1          switch(setting_sub_index) {
+1738   2              // 主成分时间调整
+1739   2              case SET_MIX1_CH1_MAIN:
+1740   2              case SET_MIX2_CH1_MAIN:
+1741   2              case SET_MIX1_CH2_MAIN:
+1742   2              case SET_MIX2_CH2_MAIN:
+1743   2              case SET_MIX1_CH3_MAIN:
+1744   2              case SET_MIX2_CH3_MAIN:
+1745   2              case SET_MIX1_CH4_MAIN:
+1746   2              case SET_MIX2_CH4_MAIN:
+1747   2              case SET_MIX1_CH5_MAIN:
+1748   2              case SET_MIX2_CH5_MAIN:
+1749   2              case SET_MIX3_CH5_MAIN:
+1750   2                  if (change > 0) {
+1751   3                      mix_recipe_time[channel][recipe][0]++;  // 增加主成分时间
+1752   3                      if (mix_recipe_time[channel][recipe][0] > 999) 
+1753   3                          mix_recipe_time[channel][recipe][0] = 999;
+1754   3                  } else {
+1755   3                      if (mix_recipe_time[channel][recipe][0] > 0) {
+1756   4                          mix_recipe_time[channel][recipe][0]--;  // 减少主成分时间
+1757   4                      }
+1758   3                  }
+1759   2                  break;
+1760   2                  
+1761   2              // 辅料时间调整
+1762   2              case SET_MIX1_CH1_AUX:
+1763   2              case SET_MIX2_CH1_AUX:
+1764   2              case SET_MIX1_CH2_AUX:
+1765   2              case SET_MIX2_CH2_AUX:
+1766   2              case SET_MIX1_CH3_AUX:
+1767   2              case SET_MIX2_CH3_AUX:
+1768   2              case SET_MIX1_CH4_AUX:
+1769   2              case SET_MIX2_CH4_AUX:
+1770   2              case SET_MIX1_CH5_AUX:
+1771   2              case SET_MIX2_CH5_AUX:
+1772   2              case SET_MIX3_CH5_AUX:
+1773   2                  if (change > 0) {
+1774   3                      mix_recipe_time[channel][recipe][1]++;  // 增加辅料时间
+1775   3                      if (mix_recipe_time[channel][recipe][1] > 999) 
+1776   3                          mix_recipe_time[channel][recipe][1] = 999;
+1777   3                  } else {
+1778   3                      if (mix_recipe_time[channel][recipe][1] > 0) {
+1779   4                          mix_recipe_time[channel][recipe][1]--;  // 减少辅料时间
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 30  
+
+1780   4                      }
+1781   3                  }
+1782   2                  break;
+1783   2          }
+1784   1      }
+1785          void UpdateSettingDisplay(void)
+1786          { 
+1787   1              // 主显示逻辑
+1788   1              switch(setting_sub_state) {
+1789   2                  case SETTING_COLD_TEMP:
+1790   2                      ShowTempSetting("Cold  Temp Set", cold_temp_upper, cold_temp_lower,temp_cold);
+1791   2                      break;
+1792   2                  case SETTING_COLD1_TEMP:
+1793   2                      ShowTempSetting("Cold1 Temp Set", cold1_temp_upper, cold1_temp_lower,temp_cold1);
+1794   2                      break;                
+1795   2                  case SETTING_HEAT1_SETTING:
+1796   2                      ShowChannelSetting("Juice1", 0);
+1797   2                      break;               
+1798   2                  case SETTING_COLD1_SETTING:
+1799   2                      ShowChannelSetting("Juice2", 1);
+1800   2                      break;                
+1801   2                  case SETTING_HEAT2_SETTING:
+1802   2                      ShowChannelSetting("Juice3", 2);
+1803   2                      break;
+1804   2                  case SETTING_COLD2_SETTING:
+1805   2                      ShowChannelSetting("Juice4", 3);
+1806   2                      break;
+1807   2                  case SETTING_HEAT3_SETTING:
+1808   2                      ShowChannelSetting("Juice5", 4);
+1809   2                      break;
+1810   2                   case SETTING_MIX1_CH1:
+1811   2                  ShowMixRecipeSetting("Mix1 Ch1", 0, 0);  // 通道1配方1
+1812   2                  break;
+1813   2              case SETTING_MIX2_CH1:
+1814   2                  ShowMixRecipeSetting("Mix2 Ch1", 0, 1);  // 通道1配方2
+1815   2                  break;
+1816   2              case SETTING_MIX1_CH2:
+1817   2                  ShowMixRecipeSetting("Mix1 Ch2", 1, 0);  // 通道2配方1
+1818   2                  break;
+1819   2              case SETTING_MIX2_CH2:
+1820   2                  ShowMixRecipeSetting("Mix2 Ch2", 1, 1);  // 通道2配方2
+1821   2                  break;
+1822   2              case SETTING_MIX1_CH3:
+1823   2                  ShowMixRecipeSetting("Mix1 Ch3", 2, 0);  // 通道3配方1
+1824   2                  break;
+1825   2              case SETTING_MIX2_CH3:
+1826   2                  ShowMixRecipeSetting("Mix2 Ch3", 2, 1);  // 通道3配方2
+1827   2                  break;
+1828   2              case SETTING_MIX1_CH4:
+1829   2                  ShowMixRecipeSetting("Mix1 Ch4", 3, 0);  // 通道4配方1
+1830   2                  break;
+1831   2              case SETTING_MIX2_CH4:
+1832   2                  ShowMixRecipeSetting("Mix2 Ch4", 3, 1);  // 通道4配方2
+1833   2                  break;
+1834   2              case SETTING_MIX1_CH5:
+1835   2                  ShowMixRecipeSetting("Mix1 Ch5", 4, 0);  // 通道5配方1
+1836   2                  break;
+1837   2              case SETTING_MIX2_CH5:
+1838   2                  ShowMixRecipeSetting("Mix2 Ch5", 4, 1);  // 通道5配方2
+1839   2                  break;
+1840   2              case SETTING_MIX3_CH5:
+1841   2                  ShowMixRecipeSetting("Mix3 Ch5", 4, 2);  // 通道5配方3
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 31  
+
+1842   2                  break;
+1843   2              }
+1844   1              
+1845   1            // 更新记录的状态
+1846   1          last_setting_sub_state = setting_sub_state;
+1847   1          }
+1848          
+1849           // 通用显示函数
+1850          void ShowTempSetting(uchar *title, uchar upper_value, uchar lower_value,uchar real_temp)
+1851          {
+1852   1          uchar current_arrow_pos = 0;
+1853   1          
+1854   1          // 静态变量声明
+1855   1          static uchar last_title[32] = {0};
+1856   1          static uchar last_setting_state = 0xFF;  // 记录上次的设置状态
+1857   1          static bit static_drawn = 0;           // 静态内容是否已绘制
+1858   1          static bit first_draw = 1;             // 第一次绘制标志
+1859   1          static uchar last_upper_value = 0xFF;  // 记录上次上限值
+1860   1          static uchar last_lower_value = 0xFF;  // 记录上次下限值
+1861   1          static uchar last_real_temp =0xFF;
+1862   1          static uchar last_arrow_position = 0xFF; // 记录上次箭头位置
+1863   1          static bit need_force_redraw = 1;  // 新增：强制重绘标志
+1864   1              // 检查是否需要重置（从设置模式退出后）
+1865   1           if (setting_mode_exited || 
+1866   1              last_setting_state != setting_sub_state) {  // 特别处理冷水温度设置
+1867   2              static_drawn = 0;
+1868   2              first_draw = 1;
+1869   2              last_arrow_position = 0xFF;
+1870   2              last_upper_value = 0xFF;
+1871   2              last_lower_value = 0xFF;
+1872   2              last_setting_state = setting_sub_state;
+1873   2              memset(last_title, 0, sizeof(last_title));
+1874   2               need_force_redraw = 1;  // 设置强制重绘标志
+1875   2              if (setting_mode_exited) {
+1876   3                  setting_mode_exited = 0;
+1877   3              }
+1878   2          }
+1879   1          // 确定当前箭头位置
+1880   1          if(
+1881   1             setting_sub_index == SET_COLD_TEMP_UPPER || 
+1882   1             setting_sub_index == SET_COLD1_TEMP_UPPER) {
+1883   2              current_arrow_pos = 1;  // 第1行（上限）
+1884   2          } else {
+1885   2              current_arrow_pos = 2;  // 第2行（下限）
+1886   2          }
+1887   1          
+1888   1          // 绘制静态内容 - 在首次绘制、标题改变或设置状态改变时重新绘制
+1889   1          if (!static_drawn || strcmp(title, last_title) != 0 || 
+1890   1              last_setting_state != setting_sub_state || first_draw||need_force_redraw) {
+1891   2              
+1892   2              // 清除整个显示区域
+1893   2              OLED_Clear(0);
+1894   2              
+1895   2              // 绘制标题
+1896   2      //        GUI_ShowCHinese(16, 0, 16, title, 1);
+1897   2              GUI_ShowString(8, 0, title, 16, 1);
+1898   2              // 绘制静态文本：项目名称、冒号和单位
+1899   2              // 温度上限
+1900   2              GUI_ShowString(8, 2,"UpperTemp",16, 1);
+1901   2              GUI_ShowString(80, 2, ":", 16, 1);
+1902   2              GUI_ShowString(104, 2, "C", 16, 1);
+1903   2              
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 32  
+
+1904   2              // 温度下限
+1905   2              GUI_ShowString(8, 4,"LowerTemp",16, 1);
+1906   2              GUI_ShowString(80, 4, ":", 16, 1);
+1907   2              GUI_ShowString(104, 4, "C", 16, 1);
+1908   2              
+1909   2              GUI_ShowString(8, 6,"CurrTemp",16, 1);
+1910   2              GUI_ShowString(80, 6, ":", 16, 1);
+1911   2              GUI_ShowString(104, 6, "C", 16, 1);
+1912   2              // 绘制初始数值
+1913   2              GUI_ShowNum(88, 2, upper_value, 2, 16, 1);
+1914   2              GUI_ShowNum(88, 4, lower_value, 2, 16, 1);
+1915   2              GUI_ShowNum(88, 6, real_temp, 2, 16, 1);  // 显示实时温度
+1916   2              // 记录初始状态
+1917   2              last_upper_value = upper_value;
+1918   2              last_lower_value = lower_value;
+1919   2               last_real_temp = real_temp;
+1920   2              // 记录标题和设置状态
+1921   2              strcpy(last_title, title);
+1922   2              last_setting_state = setting_sub_state;
+1923   2              
+1924   2              static_drawn = 1;
+1925   2              first_draw = 0;
+1926   2              need_force_redraw = 0;  // 清除强制重绘标志
+1927   2              // 重置箭头位置，强制绘制初始箭头
+1928   2              last_arrow_position = 0xFF;
+1929   2          }
+1930   1          
+1931   1          // 更新箭头位置（只更新变化的部分）
+1932   1          if (last_arrow_position != current_arrow_pos) {
+1933   2              // 清除旧箭头
+1934   2              if (last_arrow_position == 1) {
+1935   3                  GUI_ShowString_Direct(0, 2, " ", 16, 1);
+1936   3              } else if (last_arrow_position == 2) {
+1937   3                  GUI_ShowString_Direct(0, 4, " ", 16, 1);
+1938   3              }
+1939   2              
+1940   2              // 绘制新箭头
+1941   2              if (current_arrow_pos == 1) {
+1942   3                  GUI_ShowString_Direct(0, 2, ">", 16, 1);
+1943   3              } else if (current_arrow_pos == 2) {
+1944   3                  GUI_ShowString_Direct(0, 4, ">", 16, 1);
+1945   3              }
+1946   2              
+1947   2              last_arrow_position = current_arrow_pos;
+1948   2          }
+1949   1          
+1950   1          // 更新温度上限数值（只更新变化的部分）
+1951   1          if (last_upper_value != upper_value) {
+1952   2              // 清除旧数值
+1953   2              GUI_ShowNum_Direct(88, 2, 0, 2, 16, 0);  // 反色清除
+1954   2              
+1955   2              // 绘制新数值
+1956   2              GUI_ShowNum_Direct(88, 2, upper_value, 2, 16, 1);
+1957   2              
+1958   2              last_upper_value = upper_value;
+1959   2          }
+1960   1          
+1961   1          // 更新温度下限数值（只更新变化的部分）
+1962   1          if (last_lower_value != lower_value) {
+1963   2              GUI_ShowNum_Direct(88, 4, 0, 2, 16, 0);  // 反色清除
+1964   2              GUI_ShowNum_Direct(88, 4, lower_value, 2, 16, 1);
+1965   2              
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 33  
+
+1966   2              last_lower_value = lower_value;
+1967   2          }
+1968   1           if (last_real_temp != real_temp) {
+1969   2              GUI_ShowNum_Direct(88, 6, 0, 2, 16, 0);  // 反色清除
+1970   2              GUI_ShowNum_Direct(88, 6, real_temp, 2, 16, 1);
+1971   2              
+1972   2              last_real_temp = real_temp;
+1973   2          }
+1974   1      }
+1975          void ShowChannelSetting(uchar *title, uchar channel_num) 
+1976          {
+1977   1          uchar powder_set, water_set, cup_set;
+1978   1          uchar current_arrow_line = 0;
+1979   1          
+1980   1          // 静态变量声明
+1981   1          static uchar last_channel_title[32] = {0};
+1982   1          static uchar last_channel_num = 0xFF;  // 记录上次的通道号
+1983   1          static bit static_drawn = 0;           // 静态内容是否已绘制
+1984   1          static bit first_draw = 1;             // 第一次绘制标志
+1985   1          static uchar last_arrow_line = 0xFF;   // 记录上次箭头位置
+1986   1          static uint last_powder_time = 0xFFFF; // 记录上次粉量值
+1987   1          static uint last_water_time = 0xFFFF;  // 记录上次水量值
+1988   1          static uint last_max_cups = 0xFFFF;    // 记录上次可售杯数值
+1989   1          // 检查是否需要重置
+1990   1          if (setting_mode_exited||last_page_state != setting_sub_state) {
+1991   2              // 重置所有静态变量
+1992   2              static_drawn = 0;
+1993   2              first_draw = 1;
+1994   2              last_arrow_line = 0xFF;
+1995   2              last_powder_time = 0xFFFF;
+1996   2              last_water_time = 0xFFFF;
+1997   2              last_max_cups = 0xFFFF;
+1998   2              last_channel_num = 0xFF;
+1999   2              memset(last_channel_title, 0, sizeof(last_channel_title));
+2000   2              // 注意：这里不清除 setting_mode_exited，由最后一个显示函数清除
+2001   2              last_page_state = setting_sub_state;  // 记录当前页面状态
+2002   2          }
+2003   1          // 根据通道号确定设置索引
+2004   1          switch(channel_num) {
+2005   2              case 0: powder_set = SET_POWDER; water_set = SET_WATER;  break;
+2006   2              case 1: powder_set = SET_POWDER1; water_set = SET_WATER1; break;
+2007   2              case 2: powder_set = SET_POWDER2; water_set = SET_WATER2; break;
+2008   2              case 3: powder_set = SET_POWDER3; water_set = SET_WATER3; break;
+2009   2              case 4: powder_set = SET_POWDER4; water_set = SET_WATER4; break;
+2010   2              default: powder_set = SET_POWDER; water_set = SET_WATER;  break;
+2011   2          }
+2012   1          
+2013   1          // 确定当前箭头位置
+2014   1          if (setting_sub_index == powder_set) current_arrow_line = 2;
+2015   1          else if (setting_sub_index == water_set) current_arrow_line = 4;
+2016   1          else if (setting_sub_index == cup_set) current_arrow_line = 6;
+2017   1          else current_arrow_line = 0;  // 无箭头
+2018   1          
+2019   1          // 绘制静态内容（标题、项目名称、冒号、初始数值）- 只在首次绘制或标题/通道改变时
+2020   1          if (!static_drawn || strcmp(title, last_channel_title) != 0 || 
+2021   1              last_channel_num != channel_num || first_draw) {
+2022   2              
+2023   2              // 清除整个显示区域
+2024   2              OLED_Clear(0);
+2025   2              
+2026   2              // 绘制标题
+2027   2      //        GUI_ShowCHinese(0, 0, 16, title, 1);
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 34  
+
+2028   2      //        GUI_ShowString(32,0,"        ",16,1);
+2029   2                GUI_ShowString(0,0,title,16,1);
+2030   2              // 绘制静态文本：项目名称和冒号
+2031   2              // 粉量
+2032   2      //        GUI_ShowCHinese(8, 2, 16, "粉量", 1);
+2033   2              GUI_ShowString(8,2,"Juice",16,1);
+2034   2              GUI_ShowString(56, 2, ":", 16, 1);
+2035   2              
+2036   2              // 水量
+2037   2      //        GUI_ShowCHinese(8, 4, 16, "水量", 1);
+2038   2              GUI_ShowString(8,4,"Water",16,1);
+2039   2              GUI_ShowString(56, 4, ":", 16, 1);
+2040   2              
+2041   2      //        // 可售杯数
+2042   2      //        GUI_ShowString(8, 6, "MaxCups",16, 1);
+2043   2      //        GUI_ShowString(64, 6, ":", 16, 1);
+2044   2              
+2045   2              // 绘制初始数值
+2046   2              GUI_ShowNum(64, 2, powder_time[channel_num], 3, 16, 1);
+2047   2              GUI_ShowNum(64, 4, water_time[channel_num], 3, 16, 1);
+2048   2      //        GUI_ShowNum(72, 6, max_cups[channel_num], 3, 16, 1);
+2049   2              
+2050   2              // 记录初始状态
+2051   2              last_powder_time = powder_time[channel_num];
+2052   2              last_water_time = water_time[channel_num];
+2053   2      //        last_max_cups = max_cups[channel_num];
+2054   2              
+2055   2              // 记录标题和通道号
+2056   2              strcpy(last_channel_title, title);
+2057   2              last_channel_num = channel_num;
+2058   2              
+2059   2              static_drawn = 1;
+2060   2              first_draw = 0;
+2061   2              
+2062   2              // 重置箭头位置，强制绘制初始箭头
+2063   2              last_arrow_line = 0xFF;
+2064   2          }
+2065   1          
+2066   1          // 更新箭头位置（只更新变化的部分）
+2067   1          if (last_arrow_line != current_arrow_line) {
+2068   2              // 清除所有可能的箭头位置
+2069   2              if (last_arrow_line == 2 || last_arrow_line == 4 || last_arrow_line == 6) {
+2070   3                  GUI_ShowString_Direct(0, last_arrow_line, " ", 16, 1);
+2071   3              }
+2072   2              
+2073   2              // 清除新箭头位置可能的旧内容
+2074   2              if (current_arrow_line == 2 || current_arrow_line == 4 || current_arrow_line == 6) {
+2075   3                  GUI_ShowString_Direct(0, current_arrow_line, " ", 16, 1);
+2076   3              }
+2077   2              
+2078   2              // 绘制新箭头
+2079   2              if (current_arrow_line > 0) {
+2080   3                  GUI_ShowString_Direct(0, current_arrow_line, ">", 16, 1);
+2081   3              }
+2082   2              
+2083   2              last_arrow_line = current_arrow_line;
+2084   2          }
+2085   1          
+2086   1          // 更新粉量数值（只更新变化的部分）
+2087   1          if (last_powder_time != powder_time[channel_num]) {
+2088   2              // 清除旧数值（使用空格覆盖）
+2089   2              GUI_ShowNum_Direct(64, 2, 0, 3, 16, 0);
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 35  
+
+2090   2              
+2091   2              // 绘制新数值
+2092   2              GUI_ShowNum_Direct(64, 2, powder_time[channel_num], 3, 16, 1);
+2093   2              
+2094   2              last_powder_time = powder_time[channel_num];
+2095   2          }
+2096   1          
+2097   1          // 更新水量数值（只更新变化的部分）
+2098   1          if (last_water_time != water_time[channel_num]) {
+2099   2              GUI_ShowNum_Direct(64, 4, 0, 3, 16, 0);
+2100   2              GUI_ShowNum_Direct(64, 4, water_time[channel_num], 3, 16, 1);
+2101   2              last_water_time = water_time[channel_num];
+2102   2          }
+2103   1          
+2104   1      //    // 更新可售杯数数值（只更新变化的部分）
+2105   1      //    if (last_max_cups != max_cups[channel_num]) {
+2106   1      //        GUI_ShowNum_Direct(72, 6, 0, 3, 16, 0);
+2107   1      //        GUI_ShowNum_Direct(72, 6, max_cups[channel_num], 3, 16, 1);
+2108   1      //        last_max_cups = max_cups[channel_num];
+2109   1      //    }
+2110   1           if (setting_mode_exited) {
+2111   2              setting_mode_exited = 0;
+2112   2          }
+2113   1      }
+2114          
+2115          // 显示混合配方设置界面
+2116          void ShowMixRecipeSetting(uchar *title, uchar channel_num, uchar recipe_num)
+2117          {
+2118   1          uint main_time, aux_time;
+2119   1          uchar current_arrow_line = 0;
+2120   1          
+2121   1          // 静态变量声明（局部静态）
+2122   1          static uchar last_channel = 0xFF;
+2123   1          static uchar last_recipe = 0xFF;
+2124   1          static uchar last_title[32] = {0};
+2125   1          static bit static_drawn = 0;
+2126   1          static bit first_draw = 1;
+2127   1          static uchar last_arrow_line = 0xFF;
+2128   1          static uint last_main_time = 0xFFFF;
+2129   1          static uint last_aux_time = 0xFFFF;
+2130   1          
+2131   1          // 检查是否需要重置
+2132   1          if (setting_mode_exited || last_page_state != setting_sub_state) {
+2133   2              static_drawn = 0;
+2134   2              first_draw = 1;
+2135   2              last_arrow_line = 0xFF;
+2136   2              last_main_time = 0xFFFF;
+2137   2              last_aux_time = 0xFFFF;
+2138   2              last_channel = 0xFF;
+2139   2              last_recipe = 0xFF;
+2140   2              memset(last_title, 0, sizeof(last_title));
+2141   2              last_page_state = setting_sub_state;
+2142   2              if (setting_mode_exited) {
+2143   3                  setting_mode_exited = 0;
+2144   3              }
+2145   2          }
+2146   1          
+2147   1          // 获取当前配方的时间参数
+2148   1          main_time = mix_recipe_time[channel_num][recipe_num][0];
+2149   1          aux_time = mix_recipe_time[channel_num][recipe_num][1];
+2150   1          
+2151   1          // 确定当前箭头位置
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 36  
+
+2152   1          switch(setting_sub_index) {
+2153   2              case SET_MIX1_CH1_MAIN:
+2154   2              case SET_MIX2_CH1_MAIN:
+2155   2              case SET_MIX1_CH2_MAIN:
+2156   2              case SET_MIX2_CH2_MAIN:
+2157   2              case SET_MIX1_CH3_MAIN:
+2158   2              case SET_MIX2_CH3_MAIN:
+2159   2              case SET_MIX1_CH4_MAIN:
+2160   2              case SET_MIX2_CH4_MAIN:
+2161   2              case SET_MIX1_CH5_MAIN:
+2162   2              case SET_MIX2_CH5_MAIN:
+2163   2              case SET_MIX3_CH5_MAIN:
+2164   2                  current_arrow_line = 2;  // 主成分行
+2165   2                  break;
+2166   2              case SET_MIX1_CH1_AUX:
+2167   2              case SET_MIX2_CH1_AUX:
+2168   2              case SET_MIX1_CH2_AUX:
+2169   2              case SET_MIX2_CH2_AUX:
+2170   2              case SET_MIX1_CH3_AUX:
+2171   2              case SET_MIX2_CH3_AUX:
+2172   2              case SET_MIX1_CH4_AUX:
+2173   2              case SET_MIX2_CH4_AUX:
+2174   2              case SET_MIX1_CH5_AUX:
+2175   2              case SET_MIX2_CH5_AUX:
+2176   2              case SET_MIX3_CH5_AUX:
+2177   2                  current_arrow_line = 4;  // 辅料行
+2178   2                  break;
+2179   2              default:
+2180   2                  current_arrow_line = 0;
+2181   2                  break;
+2182   2          }
+2183   1          
+2184   1          // 绘制静态内容
+2185   1          if (!static_drawn || strcmp(title, last_title) != 0 || 
+2186   1              last_channel != channel_num || last_recipe != recipe_num || first_draw) {
+2187   2              
+2188   2              OLED_Clear(0);
+2189   2              
+2190   2              // 显示标题
+2191   2              GUI_ShowString(0, 0, title, 16, 1);
+2192   2              
+2193   2              // 显示主成分标签（根据通道类型显示不同的标签）
+2194   2              if (channel_num == 0) {
+2195   3                  // 通道1：气泡水（水 + 气泡）
+2196   3                  GUI_ShowString(8, 2, "WaterTime", 16, 1);
+2197   3              } else {
+2198   3                  // 通道2-5：果汁（果汁 + 水）
+2199   3                  GUI_ShowString(8, 2, "JuiceTime", 16, 1);
+2200   3              }
+2201   2              GUI_ShowString(88, 2, ":", 16, 1);
+2202   2              
+2203   2              // 显示辅料标签
+2204   2              if (channel_num == 0) {
+2205   3                  // 通道1：气泡水辅料是气泡
+2206   3                  GUI_ShowString(8, 4, "BubbleTime", 16, 1);
+2207   3              } else {
+2208   3                  // 通道2-5：果汁辅料是水
+2209   3                  GUI_ShowString(8, 4, "WaterTime", 16, 1);
+2210   3              }
+2211   2              GUI_ShowString(88, 4, ":", 16, 1);
+2212   2              
+2213   2      
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 37  
+
+2214   2              
+2215   2              // 显示初始数值
+2216   2              GUI_ShowNum(96, 2, main_time, 3, 16, 1);
+2217   2              GUI_ShowNum(96, 4, aux_time, 3, 16, 1);
+2218   2              
+2219   2              // 记录初始状态
+2220   2              last_main_time = main_time;
+2221   2              last_aux_time = aux_time;
+2222   2              last_channel = channel_num;
+2223   2              last_recipe = recipe_num;
+2224   2              strcpy(last_title, title);
+2225   2              
+2226   2              static_drawn = 1;
+2227   2              first_draw = 0;
+2228   2              last_arrow_line = 0xFF;  // 强制重绘箭头
+2229   2          }
+2230   1          
+2231   1          // 更新箭头位置
+2232   1          if (last_arrow_line != current_arrow_line) {
+2233   2              // 清除旧箭头
+2234   2              if (last_arrow_line == 2) {
+2235   3                  GUI_ShowString_Direct(0, 2, " ", 16, 1);
+2236   3              } else if (last_arrow_line == 4) {
+2237   3                  GUI_ShowString_Direct(0, 4, " ", 16, 1);
+2238   3              }
+2239   2              
+2240   2              // 绘制新箭头
+2241   2              if (current_arrow_line == 2) {
+2242   3                  GUI_ShowString_Direct(0, 2, ">", 16, 1);
+2243   3              } else if (current_arrow_line == 4) {
+2244   3                  GUI_ShowString_Direct(0, 4, ">", 16, 1);
+2245   3              }
+2246   2              
+2247   2              last_arrow_line = current_arrow_line;
+2248   2          }
+2249   1          
+2250   1          // 更新主成分时间
+2251   1          if (last_main_time != main_time) {
+2252   2              GUI_ShowNum_Direct(96, 2, 0, 3, 16, 0);
+2253   2              GUI_ShowNum_Direct(96, 2, main_time, 3, 16, 1);
+2254   2              last_main_time = main_time;
+2255   2          }
+2256   1          
+2257   1          // 更新辅料时间
+2258   1          if (last_aux_time != aux_time) {
+2259   2              GUI_ShowNum_Direct(96, 4, 0, 3, 16, 0);
+2260   2              GUI_ShowNum_Direct(96, 4, aux_time, 3, 16, 1);
+2261   2              last_aux_time = aux_time;
+2262   2          }
+2263   1          
+2264   1          if (setting_mode_exited) {
+2265   2              setting_mode_exited = 0;
+2266   2          }
+2267   1      }
+2268          
+2269          
+2270          
+2271          
+2272          
+2273          
+2274          
+2275          
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 38  
+
+2276          
+2277          //      GUI_ShowCHinese(0, 0, 16, title, 1);
+2278          //      GUI_ShowString(32,0,"        ",16,1);
+2279          //      // 粉量
+2280          //      GUI_ShowString(0, 2, setting_sub_index == powder_set ? ">" : " ", 16, 1);
+2281          //      GUI_ShowCHinese(8, 2, 16, "粉量", 1);
+2282          //      GUI_ShowString(40, 2, ":", 16, 1);
+2283          //      GUI_ShowNum(48, 2, powder_time[channel_num], 3, 16, 1);
+2284          //      
+2285          //      // 水量
+2286          //      GUI_ShowString(0, 4, setting_sub_index == water_set ? ">" : " ", 16, 1);
+2287          //      GUI_ShowCHinese(8, 4, 16, "水量", 1);
+2288          //      GUI_ShowString(40, 4, ":", 16, 1);
+2289          //      GUI_ShowNum(48, 4, water_time[channel_num], 3, 16, 1);
+2290          //      
+2291          //      // 可售杯数
+2292          //      GUI_ShowString(0, 6, setting_sub_index == cup_set ? ">" : " ", 16, 1);
+2293          //      GUI_ShowCHinese(8, 6, 16, "可售杯数", 1);
+2294          //      GUI_ShowString(72, 6, ":", 16, 1);
+2295          //      GUI_ShowNum(80, 6, max_cups[channel_num], 3, 16, 1);
+2296          //  }
+2297          //void ShowMachineSettings(void)
+2298          //{
+2299          //    uchar start_index = 0;
+2300          //    uchar end_index = 0;
+2301          //    uchar i, current_index, item_index;
+2302          //    uchar display_y = 0;
+2303          //    
+2304          //    // 根据当前页面确定起始和结束索引
+2305          //    switch(setting_sub_state) {
+2306          //        case MACHINE_SETTINGS_PAGE1:
+2307          //            start_index = SET_PASSWORD_FUNC;
+2308          //            end_index = SET_AUTO_CLEAN;
+2309          //            break;
+2310          //        case MACHINE_SETTINGS_PAGE2:
+2311          //            start_index = SET_COMPRESSOR;
+2312          //            end_index = SET_LIGHT_BOX;
+2313          //            break;
+2314          //        case MACHINE_SETTINGS_PAGE3:
+2315          //            start_index = SET_FAN1;
+2316          //            end_index = SET_FAN4;
+2317          //            break;
+2318          //        case MACHINE_SETTINGS_PAGE4:
+2319          //            start_index = SET_LOCK_POWDER1;
+2320          //            end_index = SET_LOCK_POWDER4;
+2321          //            break;
+2322          //        case MACHINE_SETTINGS_PAGE5:
+2323          //            start_index = SET_DELAY1;
+2324          //            end_index = SET_DELAY4;
+2325          //            break;
+2326          //        case MACHINE_SETTINGS_PAGE6:
+2327          //            start_index = SET_INTERMITTENT_POWDER1;
+2328          //            end_index = SET_INTERMITTENT_POWDER4;
+2329          //            break;
+2330          //    }
+2331          //    
+2332          //    // 显示当前页的设置项（每页最多显示4个）
+2333          //    for(i = 0; i < 4; i++) {
+2334          //        current_index = start_index + i;
+2335          //        if(current_index > end_index) break;
+2336          //        
+2337          //        item_index = current_index - SET_PASSWORD_FUNC;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 39  
+
+2338          //        display_y = i * 2;  // 每项占2行高度
+2339          //        
+2340          //        // 显示选择箭头
+2341          //        if(setting_sub_index == current_index) {
+2342          //            GUI_ShowString(0, display_y, ">", 16, 1);
+2343          //        } else {
+2344          //            GUI_ShowString(0, display_y, " ", 16, 1);
+2345          //        }
+2346          //        
+2347          //        // 显示设置项名称
+2348          //        switch(current_index) {
+2349          //            // 页面一
+2350          //            case SET_PASSWORD_FUNC:
+2351          //                GUI_ShowCHinese(8, display_y, 16, "密码", 1);
+2352          //                break;
+2353          //            case SET_CUP_CONTROL:
+2354          //                GUI_ShowCHinese(8, display_y, 16, "控杯", 1);
+2355          //                break;
+2356          //            case SET_AUTO_CLEAN:
+2357          //                GUI_ShowCHinese(8, display_y, 16, "清洗", 1);
+2358          //                break;
+2359          //                
+2360          //            // 页面二
+2361          //            case SET_COMPRESSOR:
+2362          //                GUI_ShowCHinese(8, display_y, 16, "压缩机", 1);
+2363          //                break;
+2364          //            case SET_WATER_PUMP:
+2365          //                GUI_ShowCHinese(8, display_y, 16, "水泵", 1);
+2366          //                break;
+2367          //            case SET_LIGHT_BOX:
+2368          //                GUI_ShowCHinese(8, display_y, 16, "灯箱", 1);
+2369          //                break;
+2370          //                
+2371          //            // 页面三
+2372          //            case SET_FAN1:
+2373          //                GUI_ShowCHinese(8, display_y, 16, "风扇一", 1);
+2374          //                break;
+2375          //            case SET_FAN2:
+2376          //                GUI_ShowCHinese(8, display_y, 16, "风扇二", 1);
+2377          //                break;
+2378          //            case SET_FAN3:
+2379          //                GUI_ShowCHinese(8, display_y, 16, "风扇三", 1);
+2380          //                break;
+2381          //            case SET_FAN4:
+2382          //                GUI_ShowCHinese(8, display_y, 16, "风扇四", 1);
+2383          //                break;
+2384          //                
+2385          //            // 页面四
+2386          //            case SET_LOCK_POWDER1:
+2387          //                GUI_ShowCHinese(8, display_y, 16, "锁粉一", 1);
+2388          //                break;
+2389          //            case SET_LOCK_POWDER2:
+2390          //                GUI_ShowCHinese(8, display_y, 16, "锁粉二", 1);
+2391          //                break;
+2392          //            case SET_LOCK_POWDER3:
+2393          //                GUI_ShowCHinese(8, display_y, 16, "锁粉三", 1);
+2394          //                break;
+2395          //            case SET_LOCK_POWDER4:
+2396          //                GUI_ShowCHinese(8, display_y, 16, "锁粉四", 1);
+2397          //                break;
+2398          //                
+2399          //            // 页面五
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 40  
+
+2400          //            case SET_DELAY1:
+2401          //                GUI_ShowCHinese(8, display_y, 16, "延迟一", 1);
+2402          //                break;
+2403          //            case SET_DELAY2:
+2404          //                GUI_ShowCHinese(8, display_y, 16, "延迟二", 1);
+2405          //                break;
+2406          //            case SET_DELAY3:
+2407          //                GUI_ShowCHinese(8, display_y, 16, "延迟三", 1);
+2408          //                break;
+2409          //            case SET_DELAY4:
+2410          //                GUI_ShowCHinese(8, display_y, 16, "延迟四", 1);
+2411          //                break;
+2412          //                
+2413          //            // 页面六
+2414          //            case SET_INTERMITTENT_POWDER1:
+2415          //                GUI_ShowCHinese(8, display_y, 16, "断粉一", 1);
+2416          //                break;
+2417          //            case SET_INTERMITTENT_POWDER2:
+2418          //                GUI_ShowCHinese(8, display_y, 16, "断粉二", 1);
+2419          //                break;
+2420          //            case SET_INTERMITTENT_POWDER3:
+2421          //                GUI_ShowCHinese(8, display_y, 16, "断粉三", 1);
+2422          //                break;
+2423          //            case SET_INTERMITTENT_POWDER4:
+2424          //                GUI_ShowCHinese(8, display_y, 16, "断粉四", 1);
+2425          //                break;
+2426          //        }
+2427          //        GUI_ShowString(56, 4,"     ", 16, 1);
+2428          //        // 显示开关状态
+2429          //        if(item_index < MACHINE_SETTINGS_COUNT) {
+2430          //            if(machine_settings[item_index]) {
+2431          //                GUI_ShowCHinese(96, display_y, 16, "开", 1);
+2432          //            } else {
+2433          //                GUI_ShowCHinese(96, display_y, 16, "关", 1);
+2434          //            }
+2435          //        }
+2436          //    }
+2437          //}
+2438          //void ShowMachineSettings(void)
+2439          //{
+2440          //    static uchar last_page = 0xFF;  // 记录上次显示的页面
+2441          //    static uchar last_selected_item = 0xFF;  // 记录上次选中的项目
+2442          //    static uchar last_settings[MACHINE_SETTINGS_COUNT];  // 记录上次的设置状态
+2443          //    static bit static_drawn = 0;  // 静态内容是否已绘制
+2444          //    static bit first_draw = 1;    // 第一次绘制标志
+2445          //    
+2446          //    uchar start_index = 0;
+2447          //    uchar end_index = 0;
+2448          //    uchar i, current_index, item_index;
+2449          //    uchar display_y = 0;
+2450          //    if (setting_mode_exited||last_page_state != setting_sub_state) {
+2451          //        // 重置所有静态变量
+2452          //        static_drawn = 0;
+2453          //        first_draw = 1;
+2454          //        last_page = 0xFF;
+2455          //        last_selected_item = 0xFF;
+2456          //        // 不清除 last_settings 数组，因为需要记录设置状态
+2457          //        setting_mode_exited = 0;  // 清除退出标志
+2458          //        last_page_state = setting_sub_state;
+2459          //    }
+2460          //    // 根据当前页面确定起始和结束索引
+2461          //    switch(setting_sub_state) {
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 41  
+
+2462          //        case MACHINE_SETTINGS_PAGE1:
+2463          //            start_index = SET_PASSWORD_FUNC;
+2464          //            end_index = SET_AUTO_CLEAN;
+2465          //            break;
+2466          //        case MACHINE_SETTINGS_PAGE2:
+2467          //            start_index = SET_COMPRESSOR;
+2468          //            end_index = SET_LIGHT_BOX;
+2469          //            break;
+2470          //        case MACHINE_SETTINGS_PAGE3:
+2471          //            start_index = SET_FAN1;
+2472          //            end_index = SET_FAN4;
+2473          //            break;
+2474          //        case MACHINE_SETTINGS_PAGE4:
+2475          //            start_index = SET_LOCK_POWDER1;
+2476          //            end_index = SET_LOCK_POWDER4;
+2477          //            break;
+2478          //        case MACHINE_SETTINGS_PAGE5:
+2479          //            start_index = SET_DELAY1;
+2480          //            end_index = SET_DELAY4;
+2481          //            break;
+2482          //        case MACHINE_SETTINGS_PAGE6:
+2483          //            start_index = SET_INTERMITTENT_POWDER1;
+2484          //            end_index = SET_INTERMITTENT_POWDER4;
+2485          //            break;
+2486          //    }
+2487          //    
+2488          //    // 页面切换时绘制静态内容（包括初次上电）
+2489          //    if (!static_drawn || last_page != setting_sub_state || first_draw) {
+2490          //        // 清除屏幕
+2491          //        OLED_Clear(0);
+2492          //        
+2493          //        // 绘制所有项目名称和初始状态
+2494          //        for(i = 0; i < 4; i++) {
+2495          //            current_index = start_index + i;
+2496          //            if(current_index > end_index) break;
+2497          //            
+2498          //            display_y = i * 2;  // 每项占2行高度
+2499          //            
+2500          //            // 绘制项目名称
+2501          //            switch(current_index) {
+2502          //                // 页面一
+2503          //                case SET_PASSWORD_FUNC:
+2504          ////                    GUI_ShowCHinese(8, display_y, 16, "密码", 1);
+2505          //                  GUI_ShowString(8,display_y,"PASSWORD",16,1);
+2506          //                    break;
+2507          //                case SET_CUP_CONTROL:
+2508          //                    GUI_ShowString(8,display_y,"CupCtrl",16,1);
+2509          ////                    GUI_ShowCHinese(8, display_y, 16, "CupCtrl", 1);
+2510          //                    
+2511          //                    break;
+2512          //                case SET_AUTO_CLEAN:
+2513          ////                    GUI_ShowCHinese(8, display_y, 16, "AutoClean", 1);
+2514          //                    GUI_ShowString(8,display_y,"AutoClean",16,1);
+2515          //                    break;
+2516          //                    
+2517          //                // 页面二
+2518          //                case SET_COMPRESSOR:
+2519          ////                    GUI_ShowCHinese(8, display_y, 16, "Compressor", 1);
+2520          //                      GUI_ShowString(8,display_y,"Compressor",16,1);
+2521          //                    break;
+2522          //                case SET_WATER_PUMP:
+2523          ////                    GUI_ShowCHinese(8, display_y, 16, "WaterPump", 1);
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 42  
+
+2524          //                    GUI_ShowString(8,display_y,"WaterPump",16,1);
+2525          //                    break;
+2526          //                case SET_LIGHT_BOX:
+2527          ////                    GUI_ShowCHinese(8, display_y, 16, "Light Box", 1);
+2528          //                GUI_ShowString(8,display_y,"LightBox",16,1);
+2529          //                    break;
+2530          //                    
+2531          //                // 页面三
+2532          //                case SET_FAN1:
+2533          ////                    GUI_ShowCHinese(8, display_y, 16, "Fan1", 1);
+2534          //                GUI_ShowString(8,display_y,"Fan1",16,1);
+2535          //                    break;
+2536          //                case SET_FAN2:
+2537          ////                    GUI_ShowCHinese(8, display_y, 16, "Fan2", 1);
+2538          //                GUI_ShowString(8,display_y,"Fan2",16,1);
+2539          //                    break;
+2540          //                case SET_FAN3:
+2541          ////                    GUI_ShowCHinese(8, display_y, 16, "Fan3", 1);
+2542          //                GUI_ShowString(8,display_y,"Fan3",16,1);
+2543          //                    break;
+2544          //                case SET_FAN4:
+2545          ////                    GUI_ShowCHinese(8, display_y, 16, "Fan4", 1);
+2546          //                GUI_ShowString(8,display_y,"Fan4",16,1);
+2547          //                    break;
+2548          //                    
+2549          //                // 页面四
+2550          //                case SET_LOCK_POWDER1:
+2551          ////                    GUI_ShowCHinese(8, display_y, 16, "LockP1", 1);
+2552          //                GUI_ShowString(8,display_y,"LockP1",16,1);
+2553          //                    break;
+2554          //                case SET_LOCK_POWDER2:
+2555          ////                    GUI_ShowCHinese(8, display_y, 16, "LockP2", 1);
+2556          //                GUI_ShowString(8,display_y,"LockP2",16,1);
+2557          //                    break;
+2558          //                case SET_LOCK_POWDER3:
+2559          ////                    GUI_ShowCHinese(8, display_y, 16, "LockP3", 1);
+2560          //                GUI_ShowString(8,display_y,"LockP3",16,1);
+2561          //                    break;
+2562          //                case SET_LOCK_POWDER4:
+2563          ////                    GUI_ShowCHinese(8, display_y, 16, "LockP4", 1);
+2564          //                GUI_ShowString(8,display_y,"LockP4",16,1);
+2565          //                    break;
+2566          //                    
+2567          //                // 页面五
+2568          //                case SET_DELAY1:
+2569          ////                    GUI_ShowCHinese(8, display_y, 16, "Delay1", 1);
+2570          //                GUI_ShowString(8,display_y,"Delay1",16,1);
+2571          //                    break;
+2572          //                case SET_DELAY2:
+2573          ////                    GUI_ShowCHinese(8, display_y, 16, "Delay2", 1);
+2574          //                GUI_ShowString(8,display_y,"Delay2",16,1);
+2575          //                    break;
+2576          //                case SET_DELAY3:
+2577          ////                    GUI_ShowCHinese(8, display_y, 16, "Delay3", 1);
+2578          //                GUI_ShowString(8,display_y,"Delay3",16,1);
+2579          //                    break;
+2580          //                case SET_DELAY4:
+2581          ////                    GUI_ShowCHinese(8, display_y, 16, "Delay4", 1);
+2582          //                GUI_ShowString(8,display_y,"Delay4",16,1);
+2583          //                    break;
+2584          //                    
+2585          //                // 页面六
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 43  
+
+2586          //                case SET_INTERMITTENT_POWDER1:
+2587          ////                    GUI_ShowCHinese(8, display_y, 16, "IntP1", 1);
+2588          //                GUI_ShowString(8,display_y,"IntP1",16,1);
+2589          //                    break;
+2590          //                case SET_INTERMITTENT_POWDER2:
+2591          ////                    GUI_ShowCHinese(8, display_y, 16, "IntP2", 1);
+2592          //                GUI_ShowString(8,display_y,"IntP2",16,1);
+2593          //                    break;
+2594          //                case SET_INTERMITTENT_POWDER3:
+2595          ////                    GUI_ShowCHinese(8, display_y, 16, "IntP3", 1);
+2596          //                GUI_ShowString(8,display_y,"IntP3",16,1);
+2597          //                    break;
+2598          //                case SET_INTERMITTENT_POWDER4:
+2599          ////                    GUI_ShowCHinese(8, display_y, 16, "IntP4", 1);
+2600          //                GUI_ShowString(8,display_y,"IntP4",16,1);
+2601          //                    break;
+2602          //            }
+2603          ////            GUI_ShowString(56, 4,"     ", 16, 1);
+2604          //            // 绘制初始开关状态
+2605          //            item_index = current_index - SET_PASSWORD_FUNC;
+2606          //            if(item_index < MACHINE_SETTINGS_COUNT) {
+2607          //                if(machine_settings[item_index]) {
+2608          //                    GUI_ShowString(96, display_y, "ON ", 16,1);
+2609          //                } else {
+2610          //                    GUI_ShowString(96, display_y, "OFF",16,1);
+2611          //                }
+2612          //                
+2613          //                // 记录初始状态
+2614          //                last_settings[item_index] = machine_settings[item_index];
+2615          //            }
+2616          //        }
+2617          //        
+2618          //        // 绘制初始箭头
+2619          //        for(i = 0; i < 4; i++) {
+2620          //            current_index = start_index + i;
+2621          //            if(current_index > end_index) break;
+2622          //            
+2623          //            if(current_index == setting_sub_index) {
+2624          //                GUI_ShowString(0, i*2, ">", 16, 1);
+2625          //                last_selected_item = setting_sub_index;
+2626          //                break;
+2627          //            }
+2628          //        }
+2629          //        
+2630          //        static_drawn = 1;
+2631          //        last_page = setting_sub_state;
+2632          //        first_draw = 0;  // 清除第一次绘制标志
+2633          //    }
+2634          //    
+2635          //    // 更新箭头位置（只更新变化的部分）- 仅当选中项改变时才更新
+2636          //    if (last_selected_item != setting_sub_index) {
+2637          //        // 清除所有可能的箭头位置
+2638          //        for(i = 0; i < 4; i++) {
+2639          //            current_index = start_index + i;
+2640          //            if(current_index > end_index) break;
+2641          //            
+2642          //            GUI_ShowString_Direct(0, i*2, " ", 16, 1);
+2643          //        }
+2644          //        
+2645          //        // 绘制当前箭头
+2646          //        for(i = 0; i < 4; i++) {
+2647          //            current_index = start_index + i;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 44  
+
+2648          //            if(current_index > end_index) break;
+2649          //            
+2650          //            if(current_index == setting_sub_index) {
+2651          //                GUI_ShowString_Direct(0, i*2, ">", 16, 1);
+2652          //                last_selected_item = setting_sub_index;
+2653          //                break;
+2654          //            }
+2655          //        }
+2656          //    }
+2657          //    
+2658          //    // 更新开关状态（只更新变化的部分）- 使用直接绘制函数
+2659          //    for(i = 0; i < 4; i++) {
+2660          //        current_index = start_index + i;
+2661          //        if(current_index > end_index) break;
+2662          //        
+2663          //        item_index = current_index - SET_PASSWORD_FUNC;
+2664          //        display_y = i * 2;
+2665          //        
+2666          //        if(item_index < MACHINE_SETTINGS_COUNT) {
+2667          //            if(last_settings[item_index] != machine_settings[item_index]) {
+2668          //                // 清除旧状态
+2669          //                GUI_ShowString_Direct(96, display_y, "  ", 16, 1);  // 用两个空格清除
+2670          //                
+2671          //                // 绘制新状态
+2672          //                if(machine_settings[item_index]) {
+2673          //                    GUI_ShowString_Direct(96, display_y, "ON ", 16, 1);
+2674          //                } else {
+2675          //                    GUI_ShowString_Direct(96, display_y,  "OFF",16, 1);
+2676          //                }
+2677          //                
+2678          //                last_settings[item_index] = machine_settings[item_index];
+2679          //            }
+2680          //        }
+2681          //    }
+2682          //}
+2683          
+2684          
+2685          
+2686          
+2687          // 重置所有绘制标志的函数
+2688          void ResetAllDisplayFlags(void)
+2689          {
+2690   1          // 重置温度设置标志
+2691   1          setting_static_drawn = 0;
+2692   1          last_setting_sub_state = 0xFF;
+2693   1          last_arrow_position = 0xFF;
+2694   1          
+2695   1          // 重置显示值记录
+2696   1          memset(last_display_values, 0, sizeof(last_display_values));
+2697   1          
+2698   1          // 重置设置显示标志
+2699   1          setting_display_updated = 0;
+2700   1          
+2701   1          // 重置待机显示标志
+2702   1          display_updated = 0;
+2703   1          
+2704   1          // 重置温度记录值
+2705   1          last_cold_temp = 0xFF;
+2706   1          last_cold1_temp = 0xFF;
+2707   1          last_water_low_flag = 0xFF;
+2708   1          last_hot_temp_low = 0xFF;
+2709   1          last_cold_temp_high = 0xFF;
+C51 COMPILER V9.52.0.0   PROJECT                                                           01/28/2026 09:42:58 PAGE 45  
+
+2710   1          last_hot_temp_state = 0xFF;
+2711   1          last_cold_temp_state = 0xFF;
+2712   1          // 设置退出标志
+2713   1          setting_mode_exited = 1;
+2714   1          OLED_Clear(0);
+2715   1      }
+2716          
+2717          void Delay_us(uint us)
+2718          {
+2719   1          while(us--)
+2720   1          {
+2721   2              _nop_();  // 一个NOP大约1us@16MHz
+2722   2          }
+2723   1      }
+2724          
+2725          void Delay_ms(uint ms)
+2726          {
+2727   1          while(ms--)
+2728   1          {
+2729   2              Delay_us(1000);
+2730   2          }
+2731   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =  10410    ----
+   CONSTANT SIZE    =    399    ----
+   XDATA SIZE       =    621      35
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =     20       1
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  1 WARNING(S),  0 ERROR(S)

@@ -1,0 +1,235 @@
+C51 COMPILER V9.52.0.0   OLED                                                              01/28/2026 09:42:58 PAGE 1   
+
+
+C51 COMPILER V9.52.0.0, COMPILATION OF MODULE OLED
+OBJECT MODULE PLACED IN .\Output\oled.obj
+COMPILER INVOKED BY: C:\Keil_v4\C51\BIN\C51.EXE User\oled.c LARGE OMF2 BROWSE INCDIR(.\Inc;.\User) DEBUG PRINT(.\List\ol
+                    -ed.lst) TABS(2) OBJECT(.\Output\oled.obj)
+
+line level    source
+
+   1          #include "oled.h"
+   2          #include "stdlib.h"
+   3          #include "string.h"    
+   4          #include "iic.h"
+   5          
+   6          //OLED显存总共分为8页
+   7          //每页8行，一行128个像素点
+   8          //OLED的显存
+   9          //存放格式如下.
+  10          //[0]0 1 2 3 ... 127 (0~7)行     
+  11          //[1]0 1 2 3 ... 127 (8~15)行 
+  12          //[2]0 1 2 3 ... 127 (16~23)行  
+  13          //[3]0 1 2 3 ... 127 (24~31)行  
+  14          //[4]0 1 2 3 ... 127 (32~39)行  
+  15          //[5]0 1 2 3 ... 127 (40~47)行  
+  16          //[6]0 1 2 3 ... 127 (48~55)行  
+  17          //[7]0 1 2 3 ... 127 (56~63)行         
+  18          
+  19          void OLED_WR_Byte(unsigned char dat,unsigned char cmd)
+  20          {
+  21   1        if(cmd)
+  22   1        {
+  23   2          IIC_Write_Data(dat);
+  24   2        }
+  25   1        else
+  26   1        {
+  27   2          IIC_Write_Command(dat);
+  28   2        }
+  29   1      }
+  30          
+  31          /*******************************************************************
+  32           * @name       :void OLED_Set_Pos(unsigned char x, unsigned char y) 
+  33           * @date       :2018-08-27
+  34           * @function   :Set coordinates in the OLED screen
+  35           * @parameters :x:x coordinates
+  36                          y:y coordinates
+  37           * @retvalue   :None
+  38          ********************************************************************/
+  39          void OLED_Set_Pos(unsigned char x, unsigned char y) 
+  40          {
+  41   1        OLED_WR_Byte(YLevel+y,OLED_CMD);
+  42   1        OLED_WR_Byte(((x&0xf0)>>4)|0x10,OLED_CMD);
+  43   1        OLED_WR_Byte((x&0x0f),OLED_CMD); 
+  44   1      }  
+  45          
+  46          /*******************************************************************
+  47           * @name       :void OLED_Display_On(void) 
+  48           * @date       :2018-08-27
+  49           * @function   :Turn on OLED display
+  50           * @parameters :None
+  51           * @retvalue   :None
+  52          ********************************************************************/     
+  53          /*
+  54          void OLED_Display_On(void)
+C51 COMPILER V9.52.0.0   OLED                                                              01/28/2026 09:42:58 PAGE 2   
+
+  55          {
+  56            OLED_WR_Byte(0X8D,OLED_CMD);  //SET DCDC命令
+  57            OLED_WR_Byte(0X14,OLED_CMD);  //DCDC ON
+  58            OLED_WR_Byte(0XAF,OLED_CMD);  //DISPLAY ON
+  59          }*/
+  60          
+  61          /*******************************************************************
+  62           * @name       :void OLED_Display_Off(void)
+  63           * @date       :2018-08-27
+  64           * @function   :Turn off OLED display
+  65           * @parameters :None
+  66           * @retvalue   :None
+  67          ********************************************************************/    
+  68          /*
+  69          void OLED_Display_Off(void)
+  70          {
+  71            OLED_WR_Byte(0X8D,OLED_CMD);  //SET DCDC命令
+  72            OLED_WR_Byte(0X10,OLED_CMD);  //DCDC OFF
+  73            OLED_WR_Byte(0XAE,OLED_CMD);  //DISPLAY OFF
+  74          }*/
+  75                    
+  76          /*******************************************************************
+  77           * @name       :void OLED_Clear(unsigned dat)  
+  78           * @date       :2018-08-27
+  79           * @function   :clear OLED screen
+  80           * @parameters :dat:0-Display full black
+  81                              1-Display full white
+  82           * @retvalue   :None
+  83          ********************************************************************/ 
+  84          void OLED_Clear(unsigned char dat)  
+  85          { 
+  86   1        unsigned char i,color;  
+  87   1        if(dat)
+  88   1        {
+  89   2          color = 0xff;
+  90   2        }
+  91   1        else
+  92   1        {
+  93   2          color = 0;
+  94   2        }
+  95   1        for(i=0;i<PAGE_SIZE;i++)  
+  96   1        {  
+  97   2          OLED_WR_Byte(YLevel+i,OLED_CMD);    //设置页地址（0~7）
+  98   2          OLED_WR_Byte(XLevelL,OLED_CMD);      //设置显示位置—列低地址
+  99   2          OLED_WR_Byte(XLevelH,OLED_CMD);      //设置显示位置—列高地址  
+ 100   2          IIC_Write_MultiData(color, WIDTH);
+ 101   2      //    for(n=0;n<WIDTH;n++)
+ 102   2      //    {
+ 103   2      //      OLED_WR_Byte(color,OLED_DATA); 
+ 104   2      //    }
+ 105   2        }   //更新显示
+ 106   1      }
+ 107          
+ 108          /*******************************************************************
+ 109           * @name       :void OLED_Init(void)
+ 110           * @date       :2018-08-27
+ 111           * @function   :initialise OLED SH1106 control IC
+ 112           * @parameters :None
+ 113           * @retvalue   :None
+ 114          ********************************************************************/             
+ 115          void OLED_Init(void)
+ 116          {
+C51 COMPILER V9.52.0.0   OLED                                                              01/28/2026 09:42:58 PAGE 3   
+
+ 117   1      /**************初始化SSD1309*****************/  
+ 118   1        OLED_WR_Byte(0xAE,OLED_CMD);//--turn off oled panel
+ 119   1        OLED_WR_Byte(0xFD,OLED_CMD);
+ 120   1        OLED_WR_Byte(0x12,OLED_CMD);
+ 121   1        OLED_WR_Byte(0xd5,OLED_CMD);//--set display clock divide ratio/oscillator frequency
+ 122   1        OLED_WR_Byte(0xA0,OLED_CMD);
+ 123   1        OLED_WR_Byte(0xA8,OLED_CMD);//--set multiplex ratio(1 to 64)
+ 124   1        OLED_WR_Byte(0x3f,OLED_CMD);//--1/64 duty
+ 125   1        OLED_WR_Byte(0xD3,OLED_CMD);//-set display offset Shift Mapping RAM Counter (0x00~0x3F)
+ 126   1        OLED_WR_Byte(0x00,OLED_CMD);//-not offset
+ 127   1        OLED_WR_Byte(0x40,OLED_CMD);//--set start line address  Set Mapping RAM Display Start Line (0x00~0x3F)
+ 128   1        OLED_WR_Byte(0xA1,OLED_CMD);//--Set SEG/Column Mapping     0xa0左右反置 0xa1正常
+ 129   1        OLED_WR_Byte(0xC8,OLED_CMD);//Set COM/Row Scan Direction   0xc0上下反置 0xc8正常
+ 130   1        OLED_WR_Byte(0xDA,OLED_CMD);//--set com pins hardware configuration
+ 131   1        OLED_WR_Byte(0x12,OLED_CMD);
+ 132   1        OLED_WR_Byte(0x81,OLED_CMD);//--set contrast control register
+ 133   1        OLED_WR_Byte(0xBF,OLED_CMD);// Set SEG Output Current Brightness
+ 134   1        OLED_WR_Byte(0xD9,OLED_CMD);//--set pre-charge period
+ 135   1        OLED_WR_Byte(0x82,OLED_CMD);//Set Pre-Charge as 15 Clocks & Discharge as 1 Clock
+ 136   1        OLED_WR_Byte(0xDB,OLED_CMD);//--set vcomh
+ 137   1        OLED_WR_Byte(0x34,OLED_CMD);//Set VCOM Deselect Level
+ 138   1        OLED_WR_Byte(0xA4,OLED_CMD);// Disable Entire Display On (0xa4/0xa5)
+ 139   1        OLED_WR_Byte(0xA6,OLED_CMD);// Disable Inverse Display On (0xa6/a7)
+ 140   1        OLED_WR_Byte(0xAF,OLED_CMD); 
+ 141   1        OLED_turn_color(COLOR_STATE); 
+ 142   1        OLED_Set_Direction(USE_HORIZONTAL); 
+ 143   1        Delay_ms(100);  // 等待显示稳定
+ 144   1        OLED_Clear(0);  // 清屏
+ 145   1      }
+ 146            
+ 147          void OLED_Set_Direction(unsigned char dir)
+ 148          {
+ 149   1      
+ 150   1        switch(dir%2)
+ 151   1        {
+ 152   2          case 0:
+ 153   2            OLED_WR_Byte(0xA1,OLED_CMD);    
+ 154   2            OLED_WR_Byte(0xC8,OLED_CMD);    
+ 155   2            break;
+ 156   2          case 1: 
+ 157   2            OLED_WR_Byte(0xA0,OLED_CMD);    
+ 158   2            OLED_WR_Byte(0xC0,OLED_CMD);
+ 159   2            break;
+ 160   2        }
+ 161   1      }
+ 162          
+ 163          void OLED_turn_color(unsigned char state)
+ 164          {
+ 165   1        unsigned char color_state=state%2;
+ 166   1        switch(color_state)
+ 167   1        {
+ 168   2          case 0:
+ 169   2            OLED_WR_Byte(0xA6,OLED_CMD);
+ 170   2            break;
+ 171   2          case 1:
+ 172   2            OLED_WR_Byte(0xA7,OLED_CMD);
+ 173   2            break;
+ 174   2        }
+ 175   1      }
+ 176          
+ 177          
+ 178          
+C51 COMPILER V9.52.0.0   OLED                                                              01/28/2026 09:42:58 PAGE 4   
+
+ 179          
+ 180          
+ 181          
+ 182          
+ 183          
+ 184          
+ 185          
+ 186          
+ 187          
+ 188          
+ 189          
+ 190          
+ 191          
+ 192          
+ 193          
+ 194          
+ 195          
+ 196          
+ 197          
+ 198          
+ 199          
+ 200          
+ 201          
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    376    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----       4
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

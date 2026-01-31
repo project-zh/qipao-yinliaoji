@@ -1,0 +1,77 @@
+<html>
+<body>
+<pre>
+<h1>µVision Build Log</h1>
+<h2>Tool Versions:</h2>
+IDE-Version: ¶ÃVision V5.25.3.0
+Copyright (C) 2018 ARM Ltd and ARM Germany GmbH. All rights reserved.
+License Information: —Ó Administrator, »Ÿ¥Ô, LIC=LSXG8-3HRJ2-29FGB-2JE1F-P61JK-8PQBM
+ 
+Tool Versions:
+Toolchain:       PK51 Prof. Developers Kit  Version: 9.59.0.0
+Toolchain Path:  E:\C51\BIN
+C Compiler:      C51.exe V9.59.0.0
+Assembler:       A51.exe V8.2.7.0
+Linker/Locator:  LX51.exe V4.66.93.0
+Library Manager: LIBX51.exe V4.30.1.0
+Hex Converter:   OHX51.exe V1.47.0.0
+CPU DLL:         S8051.DLL V3.122.0.0
+Dialog DLL:      DP51.DLL V2.66.0.0 
+<h2>Project:</h2>
+E:\’≈∞≤øµ\∞¥º¸∞Â¥¯œ‘ æ∆¡”¢Œƒ4¿‰\∞¥º¸∞Â¥¯œ‘ æ∆¡”¢Œƒ4¿‰\BYD_MCU07A_BF7613BMXX_XXXX_V1.0.4.uvproj
+Project File Date:  01/19/2026
+
+<h2>Output:</h2>
+Rebuild target 'BYD_MCU07A'
+assembling STARTUP.A51...
+compiling main.c...
+compiling Project.c...
+User\Project.c(618): warning C280: 'keyValue': unreferenced local variable
+compiling Touch_MCU_Init.c...
+compiling oled.c...
+compiling iic.c...
+compiling gui.c...
+compiling BF7613BMXX_XXXX_API_TK.c...
+compiling BF7613BMXX_XXXX_TraceMode.c...
+compiling BF7613BMXX_XXXX_API_Timer.c...
+Source\BF7613BMXX_XXXX_API_Timer.c(71): message C286: ±‡“Î£¨void Timer0_Init(uint Timer0Us)∫Ø 
+Source\BF7613BMXX_XXXX_API_Timer.c(248): message C286: ±‡“Î£¨void Timer1_Init(uint Timer1Us)∫Ø 
+compiling BF7613BMXX_XXXX_API_LVDT.c...
+compiling BF7613BMXX_XXXX_API_UART.c...
+compiling BF7613BMXX_XXXX_API_IIC.c...
+linking...
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    _OLED_CLEAR/OLED
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    _OLED_WR_BYTE/OLED
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    _IIC_WRITE_DATA/IIC
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    _IIC_SEND_BYTE/IIC
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    IIC_WAIT_ACK/IIC
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    _IIC_WRITE_COMMAND/IIC
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+*** WARNING L15: MULTIPLE CALL TO FUNCTION
+    NAME:    _IIC_WRITE_MULTIDATA/IIC
+    CALLER1: ?C_C51STARTUP
+    CALLER2: TIMER1_ISR/BF7613BMXX_XXXX_API_TIMER
+Program Size: data=12.2 xdata=839 const=5762 code=17640
+creating hex file from ".\Output\BYD_BF7613BMXXX_XXXX_V1_0_4"...
+".\Output\BYD_BF7613BMXXX_XXXX_V1_0_4" - 0 Error(s), 8 Warning(s).
+Build Time Elapsed:  00:00:02
+</pre>
+</body>
+</html>

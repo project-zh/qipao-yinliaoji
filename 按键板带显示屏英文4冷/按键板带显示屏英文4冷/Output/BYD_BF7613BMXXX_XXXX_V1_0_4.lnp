@@ -1,0 +1,17 @@
+".\Output\STARTUP.obj",
+".\Output\main.obj",
+".\Output\Project.obj",
+".\Output\Touch_MCU_Init.obj",
+".\Output\oled.obj",
+".\Output\iic.obj",
+".\Output\gui.obj",
+".\Output\BF7613BMXX_XXXX_API_TK.obj",
+".\Output\BF7613BMXX_XXXX_TraceMode.obj",
+".\Output\BF7613BMXX_XXXX_API_Timer.obj",
+".\Output\BF7613BMXX_XXXX_API_LVDT.obj",
+".\Output\BF7613BMXX_XXXX_API_UART.obj",
+".\Output\BF7613BMXX_XXXX_API_IIC.obj",
+".\Lib\BF7613BMXX_XXXX_CS_DataDeal_V1_0.LIB" 
+TO ".\Output\BYD_BF7613BMXXX_XXXX_V1_0_4" 
+
+PRINT(".\List\BYD_BF7613BMXXX_XXXX_V1_0_4.map") REMOVEUNUSED 
